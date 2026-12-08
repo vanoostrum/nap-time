@@ -317,6 +317,7 @@ class PullRequestTests(unittest.TestCase):
 
     def test_the_report_exits_0_with_the_tools_line(self):
         self.assertEqual(self.code, 0)
+        self.assertEqual([line for line in not_measured(self.lines) if "duplication" not in line], [], self.lines)
         self.assertRegex(self.lines[1], r"^Tools: complexity: SwiftLint \S+, crap: swift test coverage")
 
     def test_a_changed_function_keeps_its_base_value_after_it_moved_down(self):
@@ -356,7 +357,7 @@ class FailedTestsTests(ReportCase):
         repo.commit()
         code, lines = repo.report()
         self.assertEqual(code, 0)
-        self.assertIn("Not measured: crap — tests failed at head", lines)
+        self.assertIn("Not measured: crap — tests failed at head", lines, lines)
         where = "Packages/Lib/Sources/Lib/Lib.swift:Lib.sign(_:)"
         self.assertEqual(row(lines, "complexity", where), ["complexity", where, "2", "2"])
         self.assertEqual([cells for cells in rows(lines) if cells[0] == "crap"], [])
@@ -369,7 +370,7 @@ class CodebaseTests(ReportCase):
         env = {"PATH": "/usr/bin:/bin", "HOME": str(pathlib.Path.home())}
         code, lines = repo.run_script(env, "--codebase")
         self.assertEqual(code, 0, lines)
-        self.assertIn("| Metric | Where | Value |", lines)
+        self.assertEqual([line for line in not_measured(lines) if "duplication" not in line], [], lines)
         sign = "Packages/Lib/Sources/Lib/Lib.swift:Lib.sign(_:)"
         self.assertEqual(row(lines, "complexity", sign), ["complexity", sign, "2"])
         # Both tests run sign(_:), so it is fully covered: its CRAP score is its complexity.

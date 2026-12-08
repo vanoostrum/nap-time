@@ -463,10 +463,14 @@ def measure_complexity(root, files, found, tree):
         config.write_text(SWIFTLINT_CONFIG)
         cmd = [found.swiftlint, "lint", "--config", str(config), "--reporter", "json", "--no-cache", "--quiet", *files]
         result = subprocess.run(cmd, cwd=root, env=found.env, capture_output=True, text=True, check=False)
+    # SwiftLint exits 2 when a message has the severity error, and prints its JSON all the same.
     try:
-        messages = json.loads(result.stdout or "[]")
+        messages = json.loads(result.stdout) if result.returncode in (0, 2) else None
     except json.JSONDecodeError:
-        tree.failed["complexity"] = "SwiftLint failed: " + (result.stderr.strip().splitlines() or ["no output"])[0]
+        messages = None
+    if not isinstance(messages, list):
+        error = (result.stderr.strip().splitlines() or ["no output"])[-1]
+        tree.failed["complexity"] = f"SwiftLint failed with exit code {result.returncode}: {error}"
         return
     for message in messages:
         value = COMPLEXITY_MESSAGE.search(message.get("reason", ""))
