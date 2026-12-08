@@ -9,6 +9,7 @@
 | Required CI checks | `Core (Linux)`, `App (iOS)`, `Screenshots` |
 | Verify skill | `verify` |
 | App driver skill | `drive-app` |
+| Stacks | `App/` → `swift-ios`, `Packages/` → `swift-ios`, `Store/` → `swift-ios`, `StoreTests/` → `swift-ios`, `UITests/` → `swift-ios`, `Widget/` → `swift-ios` |
 
 ## Standing notes
 
