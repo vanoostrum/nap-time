@@ -78,21 +78,6 @@ jobs:
         run: bash scripts/cloud-setup.sh
       - name: Install SwiftLint
         run: bash scripts/install-swiftlint.sh
-      - name: DEBUG SwiftLint (temporary)
-        run: |
-          set -x
-          SL=~/.local/share/swiftlint/0.65.1/swiftlint
-          export PATH="$HOME/.local/share/swift/$(cat .swift-version)/usr/bin:$PATH"
-          d=$(mktemp -d); printf 'only_rules: [cyclomatic_complexity]\ncyclomatic_complexity: {warning: 1}\n' > $d/m.yml
-          f=Packages/Core/Sources/Core/Sleep.swift
-          $SL lint --config $d/m.yml --reporter json --no-cache --quiet $f | head -c 1500; echo "rc=${PIPESTATUS[0]}"
-          $SL lint --config $d/m.yml --reporter json --no-cache $f 2>&1 | head -c 1500; echo
-          cp $d/m.yml ./m.yml; $SL lint --config m.yml --reporter json --no-cache $f 2>&1 | head -c 1500; echo
-          $SL lint --config m.yml --no-cache 2>&1 | head -20; rm m.yml
-          ldd $SL | head
-          python3 scripts/metric_report.py --codebase | grep -E "complexity|Not measured" | grep -v "| 1 |$" | head -20
-          r=$(mktemp -d); mkdir -p $r/Packages/Lib/Sources/Lib; printf 'public enum Lib {\n  public static func sign(_ value: Int) -> Int {\n    if value < 0 { return -1 }\n    return 1\n  }\n}\n' > $r/Packages/Lib/Sources/Lib/Lib.swift
-          (cd $r && git init -q && git add -A && $SL lint --config $d/m.yml --reporter json --no-cache --quiet Packages/Lib/Sources/Lib/Lib.swift; echo "rc=$?")
       - name: Print the metric report
         env:
           BASE_REF: ${{ github.base_ref }}

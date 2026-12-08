@@ -33,6 +33,9 @@ CLONE = textwrap.dedent(
     let empty = check ? label : ""
     """
 )
+# The complexity values below are SwiftLint 0.65.1's: two `if` statements give 2, three give 3. A function
+# that SwiftLint gives no message, such as one with a single `if`, has complexity 1, as the swift-ios profile
+# says, so each function here has at least two, and a value of 1 cannot pass by accident.
 PACKAGE = textwrap.dedent(
     """\
     // swift-tools-version:6.0
@@ -49,11 +52,13 @@ LIB = textwrap.dedent(
     public enum Lib {
       public static func sign(_ value: Int) -> Int {
         if value < 0 { return -1 }
+        if value == 0 { return 0 }
         return 1
       }
 
       public static func unused(_ value: Int) -> Int {
         if value > 9 { return 9 }
+        if value > 8 { return 8 }
         return value
       }
     }
@@ -67,6 +72,7 @@ LIB_TESTS = textwrap.dedent(
     @Suite struct LibTests {
       @Test("A negative value has the sign -1") func negative() { #expect(Lib.sign(-3) == -1) }
       @Test("A positive value has the sign 1") func positive() { #expect(Lib.sign(3) == 1) }
+      @Test("Zero has the sign 0") func zero() { #expect(Lib.sign(0) == 0) }
     }
     """
 )
@@ -301,7 +307,7 @@ class PullRequestTests(unittest.TestCase):
             "public enum Lib {\n",
             "public enum Lib {\n  // Two new lines move sign(_:) down.\n  public static let zero = 0\n\n",
         ).replace("if value > 9 { return 9 }", "if value > 9 { return 9 }\n    if value < -9 { return -9 }")
-        lib += "\npublic func clamp(_ value: Int) -> Int {\n  if value > 1 { return 1 }\n  return value\n}\n"
+        lib += "\npublic func clamp(_ value: Int) -> Int {\n  if value > 1 { return 1 }\n  if value < 0 { return 0 }\n  return value\n}\n"
         repo.write("Packages/Lib/Sources/Lib/Lib.swift", lib)
         repo.write(
             "App/Model.swift",
