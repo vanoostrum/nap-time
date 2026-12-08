@@ -1,5 +1,5 @@
 #!/bin/bash
-# Local verify for Nap Time: lint, build and test Core, then test the CI change script. Runs on Linux and macOS.
+# Local verify for Nap Time: install SwiftLint, lint, build and test Core, test the scripts, then print the metric report. Runs on Linux and macOS.
 # On Linux, it first installs the Swift version in .swift-version when Swift is missing or wrong.
 # Prints the first failed step. Usage: scripts/verify.sh
 set -uo pipefail
@@ -44,8 +44,10 @@ if [ "$(uname -s)" = "Linux" ]; then
 else
   run "Swift version" swift --version
 fi
+run "Install SwiftLint" bash scripts/install-swiftlint.sh
 run "Lint" swift format lint --strict --recursive .
 run "Build Core" swift build --package-path Packages/Core
 run "Test Core" swift test --package-path Packages/Core
 run "Test the change script" env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_*.py'
+run "Metric report" python3 scripts/metric_report.py
 echo "verify: PASS"

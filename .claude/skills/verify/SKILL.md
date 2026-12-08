@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Verify Nap Time as the required checks do. Lints, builds, and tests Core, and tests the CI change script, in this session, then waits for the CI checks Core (Linux) and App (iOS) on the PR. Use before every commit of a craft build, and when asked to verify.
+description: Verify Nap Time as the required checks do. Installs SwiftLint, lints, builds, and tests Core, tests the scripts, and prints the metric report, in this session, then waits for the CI checks Core (Linux) and App (iOS) on the PR. Use before every commit of a craft build, and when asked to verify.
 ---
 
 # verify
@@ -19,10 +19,12 @@ It runs from any folder. It runs, in order, and stops at the first failed step:
 
 0. On Linux only: `Install Swift`. When `swift` is missing or is not the version in `.swift-version`, it runs `bash scripts/cloud-setup.sh`, which installs that version. The first verify in a new cloud session does this and takes a few minutes longer. When Swift is right, the step does not run.
 1. `Swift version`: `swift --version`. On Linux, it must print the version in `.swift-version`. On macOS, Swift comes with Xcode, and the step only prints it.
-2. The lint: `swift format lint --strict --recursive .`. To fix the format, run `swift format -i --recursive <paths>`.
-3. `swift build --package-path Packages/Core`.
-4. `swift test --package-path Packages/Core`.
-5. `Test the change script`: `python3 -m unittest discover -s scripts -p 'test_*.py'`. These tests check `scripts/ci_changes.py`, which decides if the `Screenshots` job runs on a PR. `Core (Linux)` runs the same step.
+2. `Install SwiftLint`: `bash scripts/install-swiftlint.sh` installs the SwiftLint version in `.swiftlint-version` into `~/.local/share/swiftlint/<version>`, where the script tests and the metric report find it.
+3. The lint: `swift format lint --strict --recursive .`. To fix the format, run `swift format -i --recursive <paths>`.
+4. `swift build --package-path Packages/Core`.
+5. `swift test --package-path Packages/Core`.
+6. `Test the change script`: `python3 -m unittest discover -s scripts -p 'test_*.py'`. These tests check the scripts in `scripts/`: `ci_changes.py`, which decides if the `Screenshots` job runs on a PR, the metric report, and the project rules in `docs/engineering.md`. `Core (Linux)` runs the same step.
+7. `Metric report`: runs `python3 scripts/metric_report.py`. It prints the PR form against `origin/main`. `--codebase` prints the codebase form, which `craft:review scope=codebase` asks for: after `scripts/verify.sh` has installed the tools, run `python3 scripts/metric_report.py --codebase` from any shell. A tool that cannot run gives a `Not measured:` line, not a failure.
 
 It ends with `verify: PASS`, or with `verify: FAIL at step '<step>'` after that step's output.
 

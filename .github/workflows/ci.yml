@@ -17,7 +17,8 @@ jobs:
     name: Core (Linux)
     # Swift 6.3 has no build for Ubuntu 26.04, which ubuntu-latest now is.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # 30, not 20: the metric report's tests build small Swift packages (CRAFT-118).
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Cache Swift
@@ -49,9 +50,41 @@ jobs:
         run: swift build --package-path Packages/Core
       - name: Test Core
         run: swift test --package-path Packages/Core
+      # The metric report's tests run the real SwiftLint (CRAFT-118).
+      - name: Install SwiftLint
+        run: bash scripts/install-swiftlint.sh
       # A wrong skip would drop every UI test, so the change script has its own tests (ADR 0003).
       - name: Test the change script
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_*.py'
+
+  # Prints the metric report of the PR head for the build review. Not a required check (CRAFT-118).
+  metrics:
+    name: Metrics
+    if: github.event_name == 'pull_request'
+    # Follows Core (Linux): Swift 6.3 has no build for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: Cache Swift
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/swift
+          key: swift-${{ runner.os }}-${{ hashFiles('.swift-version') }}-v3
+      - name: Install Swift from .swift-version
+        run: bash scripts/cloud-setup.sh
+      - name: Install SwiftLint
+        run: bash scripts/install-swiftlint.sh
+      - name: Print the metric report
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -o pipefail
+          python3 scripts/metric_report.py --base "origin/$BASE_REF" | tee report.md
+          { echo '## Metric report'; echo; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
 
   # Decides if the Screenshots job runs: a PR that changes only skip-list paths skips it (ADR 0003).
   changes:
