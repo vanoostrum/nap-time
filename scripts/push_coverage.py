@@ -50,7 +50,8 @@ def main(argv=None):
         if error is None:
             print(f"Pushed {args.sha}.json to {BRANCH}")
             return 0
-        print(f"Push {number} of {ATTEMPTS} to {BRANCH} was rejected: {error.splitlines()[0] if error else 'no output'}")
+        first = error.splitlines()[0] if error else "no output"
+        print(f"Push {number} of {ATTEMPTS} to {BRANCH} was rejected: {first}")
     print(f"::warning::The coverage of {args.sha} is not on {BRANCH}: {ATTEMPTS} pushes were rejected.")
     return 0
 

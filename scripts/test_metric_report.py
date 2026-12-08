@@ -6,6 +6,7 @@ scripts/verify.sh and the Core (Linux) job install first. Outside CI, they skip 
 
 import contextlib
 import io
+import json
 import os
 import pathlib
 import re
@@ -315,6 +316,7 @@ class PullRequestTests(unittest.TestCase):
             "  #else\n  static func fill() {}\n  #endif\n}\n",
         )
         repo.commit()
+        cls.head = repo.head()
         cls.code, cls.lines = repo.report()
 
     @classmethod
@@ -323,8 +325,10 @@ class PullRequestTests(unittest.TestCase):
 
     def test_the_report_exits_0_with_the_tools_line(self):
         self.assertEqual(self.code, 0)
-        self.assertEqual([line for line in not_measured(self.lines) if "duplication" not in line], [], self.lines)
-        self.assertRegex(self.lines[1], r"^Tools: complexity: SwiftLint \S+, crap: swift test coverage")
+        self.assertRegex(
+            self.lines[1], r"^Tools: complexity: SwiftLint \S+, crap: swift test coverage \(Swift \S+\), "
+            r"Screenshots coverage\.json, and SwiftLint \S+, "
+        )  # fmt: skip
 
     def test_a_changed_function_keeps_its_base_value_after_it_moved_down(self):
         where = "Packages/Lib/Sources/Lib/Lib.swift:Lib.unused(_:)"
@@ -342,8 +346,10 @@ class PullRequestTests(unittest.TestCase):
         where = "Packages/Lib/Sources/Lib/Lib.swift:Lib.unused(_:)"
         self.assertEqual(row(self.lines, "crap", where), ["crap", where, "6.0", "12.0"])
 
-    def test_crap_rows_cover_only_package_sources(self):
+    def test_crap_rows_cover_package_sources_and_ios_files_with_coverage(self):
+        # The repo has no origin, so App/ has no coverage: it gets no crap row.
         self.assertEqual([cells for cells in rows(self.lines) if cells[0] == "crap" and "App/" in cells[1]], [])
+        self.assertIsNotNone(row(self.lines, "crap", "Packages/Lib/Sources/Lib/Lib.swift:Lib.unused(_:)"))
         self.assertIsNotNone(row(self.lines, "complexity", "App/Model.swift:4"))
 
     def test_two_declarations_with_one_name_are_named_by_their_line(self):
@@ -351,8 +357,11 @@ class PullRequestTests(unittest.TestCase):
         self.assertIsNotNone(row(self.lines, "complexity", "App/Model.swift:6"))
         self.assertIsNone(row(self.lines, "complexity", "App/Model.swift:Model.fill()"))
 
-    def test_no_metric_is_left_unmeasured(self):
-        self.assertEqual([line for line in not_measured(self.lines) if "duplication" not in line], [])
+    def test_only_the_ios_coverage_is_left_unmeasured(self):
+        self.assertEqual(
+            [line for line in not_measured(self.lines) if "duplication" not in line],
+            [f"Not measured: crap — no iOS coverage for App/ at {self.head[:7]} (fetch of screenshots/feature failed)"],
+        )
 
 
 @needs_swift
@@ -368,6 +377,19 @@ class FailedTestsTests(ReportCase):
         self.assertEqual(row(lines, "complexity", where), ["complexity", where, "2", "2"])
         self.assertEqual([cells for cells in rows(lines) if cells[0] == "crap"], [])
 
+    def test_failed_tests_and_missing_ios_coverage_join_both_reasons_in_one_line(self):
+        repo = package_repo(self.repo.root / "p")
+        repo.write("Packages/Lib/Sources/Lib/Lib.swift", LIB.replace("return -1", "return 7"))
+        repo.write("App/Model.swift", "struct Model {\n  func name() -> String { \"n\" }\n}\n")
+        repo.commit()
+        code, lines = repo.report("--base", "main", "--branch", "feature")
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            [line for line in not_measured(lines) if "crap" in line],
+            [f"Not measured: crap — tests failed at head; no iOS coverage for App/ at {repo.head()[:7]} (fetch of "
+             "screenshots/feature failed)"],
+        )  # fmt: skip
+
 
 @needs_swift
 class CodebaseTests(ReportCase):
@@ -376,13 +398,237 @@ class CodebaseTests(ReportCase):
         env = {"PATH": "/usr/bin:/bin", "HOME": str(pathlib.Path.home())}
         code, lines = repo.run_script(env, "--codebase")
         self.assertEqual(code, 0, lines)
-        self.assertEqual([line for line in not_measured(lines) if "duplication" not in line], [], lines)
+        self.assertEqual(
+            [line for line in not_measured(lines) if "duplication" not in line],
+            [f"Not measured: crap — no iOS coverage for App/ at {repo.head()[:7]} (fetch of coverage failed, "
+             "fetch of screenshots/feature failed)"],
+            lines,
+        )  # fmt: skip
         sign = "Packages/Lib/Sources/Lib/Lib.swift:Lib.sign(_:)"
         self.assertEqual(row(lines, "complexity", sign), ["complexity", sign, "2"])
         # Both tests run sign(_:), so it is fully covered: its CRAP score is its complexity.
         self.assertEqual(row(lines, "crap", sign), ["crap", sign, "2.0"])
         self.assertEqual(row(lines, "complexity", "App/Model.swift:Model.name()"), ["complexity", "App/Model.swift:Model.name()", "1"])
         self.assertTrue(all(re.match(r"\d", cells[2]) for cells in rows(lines)))
+
+
+# An iOS file of App with one function of complexity 2 on lines 2 to 6.
+SCREEN = textwrap.dedent(
+    """\
+    struct Screen {
+      func label(_ value: Int) -> String {
+        if value < 0 { return "-" }
+        if value == 0 { return "0" }
+        return "+"
+      }
+    }
+    """
+)
+# The same function with a third `if`: complexity 3 on lines 2 to 7.
+SCREEN_3 = SCREEN.replace('    return "+"\n', '    if value > 9 { return "9" }\n    return "+"\n')
+LABEL = "App/Screen.swift:Screen.label(_:)"
+# complexity² × (1 − covered share)³ + complexity, with complexity 2: half covered, none, and all.
+HALF, NONE, ALL = "2.5", "6.0", "2.0"
+
+
+def entry(repo, path, executable, covered, commit="HEAD"):
+    """A coverage.json entry for path, with the blob id of path at commit."""
+    blob = repo.git("rev-parse", f"{commit}:{path}").strip()
+    return {"path": path, "blob": blob, "executable": executable, "covered": covered}
+
+
+def half(repo, path="App/Screen.swift", commit="HEAD"):
+    """The entry of SCREEN with lines 2 and 3 of its 4 executable lines covered."""
+    return entry(repo, path, [2, 3, 4, 5], [2, 3], commit)
+
+
+class Origin:
+    """A local bare repo as `origin` of repo, with the branches that the Screenshots job writes."""
+
+    def __init__(self, repo):
+        self.repo = repo
+        self.path = repo.root.parent / f"{repo.root.name}-origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(self.path)], check=True)
+        repo.git("remote", "add", "origin", str(self.path))
+
+    def publish(self, branch, files):
+        """Push branch with files {name: coverage entries} to origin, as CI does."""
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Repo(tmp)
+            for name, entries in files.items():
+                work.write(name, json.dumps({"files": entries}))
+            work.commit()
+            work.git("push", "-q", "-f", str(self.path), f"HEAD:refs/heads/{branch}")
+
+    def screenshots(self, entries, sha=None):
+        self.publish("screenshots/feature", {f"{sha or self.repo.head()}/coverage.json": entries})
+
+    def coverage(self, files):
+        self.publish("coverage", {f"{sha}.json": entries for sha, entries in files.items()})
+
+
+def crap_line(lines):
+    found = [line for line in not_measured(lines) if line.startswith("Not measured: crap")]
+    return found[0] if found else None
+
+
+def short(sha):
+    return sha[:7]
+
+
+@needs_swift
+class IOSCodebaseTests(ReportCase):
+    def setUp(self):
+        super().setUp()
+        self.repo.write(".claude/craft.md", "| Stacks | `App/` → `swift-ios`, `Widget/` → `swift-ios` |\n")
+        self.repo.write("App/Screen.swift", SCREEN)
+        self.repo.write("Widget/Tile.swift", SCREEN.replace("Screen", "Tile"))
+        self.repo.commit()
+        self.repo.branch()
+        self.origin = Origin(self.repo)
+
+    def test_head_coverage_on_coverage_scores_each_ios_function(self):
+        self.origin.coverage({self.repo.head(): [half(self.repo)]})
+        code, lines = self.repo.report("--codebase", "--branch", "feature")
+        self.assertEqual(code, 0)
+        self.assertEqual(row(lines, "crap", LABEL), ["crap", LABEL, HALF])
+        self.assertIsNone(crap_line(lines), lines)
+
+    def test_head_coverage_on_the_screenshots_branch_is_used_when_coverage_has_none(self):
+        self.origin.screenshots([half(self.repo)])
+        _, lines = self.repo.report("--codebase", "--branch", "feature")
+        self.assertEqual(row(lines, "crap", LABEL), ["crap", LABEL, HALF])
+
+    def test_a_tracked_ios_file_missing_from_the_coverage_counts_as_uncovered(self):
+        self.origin.coverage({self.repo.head(): [half(self.repo)]})
+        _, lines = self.repo.report("--codebase", "--branch", "feature")
+        tile = "Widget/Tile.swift:Tile.label(_:)"
+        self.assertEqual(row(lines, "crap", tile), ["crap", tile, NONE])
+
+    def test_a_file_of_another_version_gets_no_row_and_is_named(self):
+        stale = entry(self.repo, "Widget/Tile.swift", [2], [2]) | {"blob": "0" * 40}
+        self.origin.coverage({self.repo.head(): [half(self.repo), stale]})
+        _, lines = self.repo.report("--codebase", "--branch", "feature")
+        self.assertIsNone(row(lines, "crap", "Widget/Tile.swift:Tile.label(_:)"))
+        self.assertEqual(row(lines, "crap", LABEL), ["crap", LABEL, HALF])
+        self.assertEqual(
+            crap_line(lines),
+            f"Not measured: crap — no iOS coverage for Widget/Tile.swift at {short(self.repo.head())} "
+            "(coverage of another version)",
+        )
+
+    def test_missing_head_coverage_drops_only_the_ios_crap_rows_and_exits_0(self):
+        code, lines = self.repo.report("--codebase", "--branch", "feature")
+        self.assertEqual(code, 0)
+        self.assertEqual([cells for cells in rows(lines) if cells[0] == "crap"], [])
+        self.assertEqual(row(lines, "complexity", LABEL), ["complexity", LABEL, "2"])
+        self.assertEqual(row(lines, "file length", "App/Screen.swift"), ["file length", "App/Screen.swift", "7"])
+        self.assertEqual(
+            crap_line(lines),
+            f"Not measured: crap — no iOS coverage for App/, Widget/ at {short(self.repo.head())} "
+            "(no branch coverage, no branch screenshots/feature)",
+        )
+
+    def test_a_dirty_tree_has_no_head_coverage(self):
+        self.origin.coverage({self.repo.head(): [half(self.repo)]})
+        self.repo.write("App/Screen.swift", SCREEN_3)
+        _, lines = self.repo.report("--codebase", "--branch", "feature")
+        self.assertEqual([cells for cells in rows(lines) if cells[0] == "crap"], [])
+        self.assertIn("(uncommitted changes)", crap_line(lines))
+
+
+@needs_swift
+class IOSPullRequestTests(ReportCase):
+    def setUp(self):
+        super().setUp()
+        self.repo.write("App/Screen.swift", SCREEN)
+        self.repo.write("App/Other.swift", SCREEN.replace("Screen", "Other"))
+        self.repo.write("Packages/Lib/Sources/Lib/Lib.swift", LIB)
+        self.repo.commit()
+        self.base = self.repo.head()
+        self.repo.branch()
+        self.origin = Origin(self.repo)
+        self.base_coverage = [half(self.repo), half(self.repo, "App/Other.swift")]
+
+    def report(self):
+        return self.repo.report("--base", "main", "--branch", "feature")
+
+    def test_a_touched_ios_function_has_its_base_and_head_crap(self):
+        self.repo.write("App/Screen.swift", SCREEN_3)
+        self.repo.commit()
+        self.origin.coverage({self.base: self.base_coverage})
+        self.origin.screenshots([entry(self.repo, "App/Screen.swift", [2, 3, 4, 5, 6], [])])
+        code, lines = self.report()
+        self.assertEqual(code, 0)
+        # Head: complexity 3, no line covered: 9 + 3.
+        self.assertEqual(row(lines, "crap", LABEL), ["crap", LABEL, HALF, "12.0"])
+        self.assertIsNone(crap_line(lines), lines)
+
+    def test_a_renamed_file_takes_its_base_from_the_old_path(self):
+        self.repo.git("mv", "App/Screen.swift", "App/Renamed.swift")
+        self.repo.write("App/Renamed.swift", SCREEN.replace('return "+"', 'return "plus"'))
+        self.repo.commit()
+        self.origin.coverage({self.base: self.base_coverage})
+        self.origin.screenshots([entry(self.repo, "App/Renamed.swift", [2, 3, 4, 5], [2, 3, 4, 5])])
+        _, lines = self.report()
+        where = "App/Renamed.swift:Screen.label(_:)"
+        self.assertEqual(row(lines, "crap", where), ["crap", where, HALF, ALL])
+
+    def test_a_pr_that_touches_only_core_prints_no_ios_reason(self):
+        self.repo.write("Packages/Lib/Sources/Lib/Lib.swift", LIB.replace("return 9", "return 10"))
+        self.repo.commit()
+        _, lines = self.report()
+        self.assertNotIn("iOS", "\n".join(lines))
+
+    def test_missing_head_coverage_drops_the_touched_rows_and_names_the_folders(self):
+        self.repo.write("App/Screen.swift", SCREEN_3)
+        self.repo.commit()
+        self.origin.coverage({self.base: self.base_coverage})
+        code, lines = self.report()
+        self.assertEqual(code, 0)
+        self.assertIsNone(row(lines, "crap", LABEL))
+        self.assertEqual(row(lines, "complexity", LABEL), ["complexity", LABEL, "2", "3"])
+        self.assertEqual(
+            crap_line(lines),
+            f"Not measured: crap — no iOS coverage for App/ at {short(self.repo.head())} (no branch screenshots/feature)",
+        )
+
+    def test_a_head_commit_that_is_not_pushed_yet_has_no_head_coverage(self):
+        self.repo.write("App/Screen.swift", SCREEN_3)
+        self.repo.commit()
+        self.origin.coverage({self.base: self.base_coverage})
+        self.origin.screenshots([half(self.repo, commit=self.base)], sha=self.base)
+        _, lines = self.report()
+        self.assertIsNone(row(lines, "crap", LABEL))
+        self.assertIn("(no file on screenshots/feature)", crap_line(lines))
+
+    def test_missing_base_coverage_keeps_the_rows_of_added_files_and_names_the_merge_base(self):
+        self.repo.write("App/Screen.swift", SCREEN_3)
+        self.repo.write("App/New.swift", SCREEN.replace("Screen", "New"))
+        self.repo.commit()
+        self.origin.coverage({"0" * 40: []})
+        self.origin.screenshots([half(self.repo, "App/New.swift"), half(self.repo)])
+        _, lines = self.report()
+        self.assertIsNone(row(lines, "crap", LABEL))
+        new = "App/New.swift:New.label(_:)"
+        self.assertEqual(row(lines, "crap", new), ["crap", new, "—", HALF])
+        self.assertEqual(
+            crap_line(lines), f"Not measured: crap — no iOS coverage for App/ at {short(self.base)} (no file on coverage)"
+        )
+
+    def test_a_touched_file_of_another_version_is_named_and_an_untouched_one_is_not(self):
+        self.repo.write("App/Screen.swift", SCREEN_3)
+        self.repo.commit()
+        self.origin.coverage({self.base: self.base_coverage})
+        stale = [entry(self.repo, "App/Screen.swift", [2], [2]) | {"blob": "0" * 40}]
+        self.origin.screenshots(stale + [entry(self.repo, "App/Other.swift", [2], [2]) | {"blob": "1" * 40}])
+        _, lines = self.report()
+        self.assertIsNone(row(lines, "crap", LABEL))
+        self.assertEqual(
+            crap_line(lines),
+            f"Not measured: crap — no iOS coverage for App/Screen.swift at {short(self.repo.head())} "
+            "(coverage of another version)",
+        )
 
 
 if __name__ == "__main__":
