@@ -189,10 +189,21 @@ public final class FamilyStore {
     let stored = try await Self.prepared(photo)
     let id = UUID()
     try insertChild(
-      id: id, name: name, birthDate: birthDate, photo: stored, addedAt: Date(),
+      id: id, name: name, birthDate: birthDate, photo: stored, addedAt: try nextAddedAt(),
       into: sharing.isJoined ? sharedStore : privateStore)
     try save()
     return Child(id: id, name: name, birthDate: birthDate, photo: stored)
+  }
+
+  /// The `addedAt` of a new child: the app clock's now, but at least 1 ms after the newest child of both stores. So a
+  /// new child is listed last, also when the clock stands still in test mode, or when the newest child came from a
+  /// phone whose clock runs ahead.
+  private func nextAddedAt() throws -> Date {
+    let request = NSFetchRequest<NSManagedObject>(entityName: Key.entity)
+    request.sortDescriptors = [NSSortDescriptor(key: Key.addedAt, ascending: false)]
+    request.fetchLimit = 1
+    guard let newest = try context.fetch(request).first?.value(forKey: Key.addedAt) as? Date else { return now() }
+    return max(now(), newest.addingTimeInterval(0.001))
   }
 
   /// Changes a child's name and birthdate. A new photo replaces the old one; `nil` keeps the old one.

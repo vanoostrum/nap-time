@@ -82,6 +82,17 @@ import UniformTypeIdentifiers
     #expect(store.children.isEmpty)
   }
 
+  /// The clock stands before the `addedAt` of the seed's children, as when the newest child came from a phone whose
+  /// clock runs ahead. A new child is still listed last.
+  @Test @MainActor func aNewChildIsListedLastAlsoWhenTheClockIsBeforeTheOtherChildren() async throws {
+    let store = try await load(.family, now: "1969-12-31T23:00:00+00:00")
+
+    let kai = try await store.add(name: "Kai", birthDate: day(2025, 1, 2), photo: nil)
+
+    #expect(store.children.map(\.name) == ["Mila", "Noah", "Kai"])
+    #expect(store.children.last?.id == kai.id)
+  }
+
   @Test @MainActor func aPhotoOf1024PixelsOrSmallerKeepsItsBytes() async throws {
     let store = try await inMemoryStore()
     let photo = try image(width: 1024, height: 768, type: .png)
