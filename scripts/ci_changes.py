@@ -21,6 +21,7 @@ JOB_SCRIPTS = {
     "scripts/ci_changes.py",
     "scripts/export_coverage.py",
     "scripts/push_coverage.py",
+    "scripts/git_files.py",
 }
 
 

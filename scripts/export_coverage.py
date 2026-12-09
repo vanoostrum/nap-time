@@ -14,19 +14,7 @@ import pathlib
 import subprocess
 import sys
 
-
-def git(root, *args):
-    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True).stdout
-
-
-def tracked_blobs(root):
-    """{repo-relative path: git blob id} of each tracked Swift file."""
-    blobs = {}
-    for entry in git(root, "ls-files", "-s", "-z", "--", "*.swift").split("\0"):
-        if entry:
-            info, path = entry.split("\t", 1)
-            blobs[path] = info.split()[1]
-    return blobs
+from git_files import blob_ids, git, relative
 
 
 def archive(bundle):
@@ -37,21 +25,14 @@ def archive(bundle):
     return json.loads(out)
 
 
-def repo_path(root, name):
-    """The repo-relative path of an absolute path, or None when it is outside the checkout."""
-    try:
-        return pathlib.Path(name).resolve().relative_to(root).as_posix()
-    except ValueError:
-        return None
-
-
 def merge(root, blobs, archives):
     """The coverage.json entries of the tracked files in the archives, sorted by path."""
     executable, covered = {}, {}
     for files in archives:
         for name, entries in files.items():
-            path = repo_path(root, name)
-            if path not in blobs:
+            # A path outside the checkout stays absolute, so it is not in blobs either.
+            path = relative(root, name)
+            if not path.endswith(".swift") or path not in blobs:
                 continue
             for entry in entries:
                 if entry.get("isExecutable"):
@@ -74,8 +55,8 @@ def main(argv=None):
     parser.add_argument("output", type=pathlib.Path)
     parser.add_argument("bundles", nargs="+", type=pathlib.Path)
     args = parser.parse_args(argv)
-    root = pathlib.Path(git(pathlib.Path.cwd(), "rev-parse", "--show-toplevel").strip()).resolve()
-    files = merge(root, tracked_blobs(root), [archive(bundle) for bundle in args.bundles])
+    root = pathlib.Path(git(pathlib.Path.cwd(), "rev-parse", "--show-toplevel").strip())
+    files = merge(root, blob_ids(root, "HEAD"), [archive(bundle) for bundle in args.bundles])
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps({"files": files}, indent=1) + "\n")
     print(f"Wrote the coverage of {len(files)} files to {args.output}")

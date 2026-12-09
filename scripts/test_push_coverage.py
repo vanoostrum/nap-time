@@ -4,13 +4,13 @@ import contextlib
 import io
 import os
 import pathlib
-import subprocess
 import tempfile
 import textwrap
 import unittest
 from unittest import mock
 
 from push_coverage import main
+from test_metric_report import git
 
 BRANCH = "coverage"
 # Rejects the first push. Before it does, another job's commit lands on the branch, as when two `main`
@@ -34,16 +34,6 @@ RACE_HOOK = textwrap.dedent(
     """
 )
 REJECT_HOOK = '#!/bin/sh\necho push >> "$GIT_DIR/pushes"\necho rejected >&2\nexit 1\n'
-
-
-def git(cwd, *args):
-    return subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-        cwd=cwd,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
 
 
 class PushCase(unittest.TestCase):

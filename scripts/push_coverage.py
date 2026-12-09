@@ -15,13 +15,11 @@ import subprocess
 import sys
 import tempfile
 
+from git_files import git
+
 BRANCH = "coverage"
 ATTEMPTS = 5
 BOT = ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"]
-
-
-def git(cwd, *args, check=True):
-    return subprocess.run(["git", *BOT, *args], cwd=cwd, check=check, capture_output=True, text=True)
 
 
 def attempt(coverage, sha, remote):
@@ -30,13 +28,19 @@ def attempt(coverage, sha, remote):
         work = pathlib.Path(tmp)
         git(work, "init", "-q", "-b", BRANCH)
         # A failed fetch leaves an empty orphan branch. If the branch exists after all, the push is rejected.
-        if git(work, "fetch", "-q", "--depth", "1", remote, f"refs/heads/{BRANCH}", check=False).returncode == 0:
+        try:
+            git(work, "fetch", "-q", "--depth", "1", remote, f"refs/heads/{BRANCH}")
             git(work, "reset", "-q", "--hard", "FETCH_HEAD")
+        except subprocess.CalledProcessError:
+            pass
         shutil.copyfile(coverage, work / f"{sha}.json")
         git(work, "add", f"{sha}.json")
-        git(work, "commit", "-q", "--allow-empty", "-m", f"Coverage for {sha}")
-        push = git(work, "push", "-q", remote, f"HEAD:refs/heads/{BRANCH}", check=False)
-        return None if push.returncode == 0 else push.stderr.strip()
+        git(work, *BOT, "commit", "-q", "--allow-empty", "-m", f"Coverage for {sha}")
+        try:
+            git(work, "push", "-q", remote, f"HEAD:refs/heads/{BRANCH}")
+        except subprocess.CalledProcessError as error:
+            return error.stderr.strip()
+        return None
 
 
 def main(argv=None):

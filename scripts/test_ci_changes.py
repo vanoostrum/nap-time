@@ -39,7 +39,7 @@ class DecideTests(unittest.TestCase):
                 self.assertEqual(decide(PR, [path]), "run")
 
     def test_the_coverage_scripts_that_the_job_runs_run(self):
-        for path in ["scripts/export_coverage.py", "scripts/push_coverage.py"]:
+        for path in ["scripts/export_coverage.py", "scripts/push_coverage.py", "scripts/git_files.py"]:
             with self.subTest(path=path):
                 self.assertEqual(decide(PR, [path]), "run")
 

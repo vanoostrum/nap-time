@@ -11,26 +11,24 @@ the executable lines in its body, here and for the `swift test` coverage of the 
 import json
 import subprocess
 
+from git_files import blob_ids, git
+
 COVERAGE = "coverage"
 STALE = "coverage of another version"
-
-
-def git(root, *args):
-    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=False)
 
 
 def load(root, branch, name):
     """Return (coverage data, None) from file name on origin/<branch>, or (None, the reason it is missing)."""
     ref = f"refs/remotes/origin/{branch}"
-    fetch = git(root, "fetch", "--quiet", "origin", f"+refs/heads/{branch}:{ref}")
-    if fetch.returncode != 0:
-        missing = "couldn't find remote ref" in fetch.stderr
-        return None, f"no branch {branch}" if missing else f"fetch of {branch} failed"
-    show = git(root, "show", f"{ref}:{name}")
-    if show.returncode != 0:
-        return None, f"no file on {branch}"
     try:
-        data = json.loads(show.stdout)
+        git(root, "fetch", "--quiet", "origin", f"+refs/heads/{branch}:{ref}")
+    except subprocess.CalledProcessError as error:
+        missing = "couldn't find remote ref" in error.stderr
+        return None, f"no branch {branch}" if missing else f"fetch of {branch} failed"
+    try:
+        data = json.loads(git(root, "show", f"{ref}:{name}"))
+    except subprocess.CalledProcessError:
+        return None, f"no file on {branch}"
     except json.JSONDecodeError:
         data = None
     if not isinstance(data, dict) or not isinstance(data.get("files"), list):
@@ -40,9 +38,9 @@ def load(root, branch, name):
 
 def head_coverage(root, branch, codebase):
     """Return (data, reason) for HEAD: from `coverage` first in the codebase form, then from screenshots/<branch>."""
-    if git(root, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+    if git(root, "status", "--porcelain", "--untracked-files=no").strip():
         return None, "uncommitted changes"
-    sha = git(root, "rev-parse", "HEAD").stdout.strip()
+    sha = git(root, "rev-parse", "HEAD").strip()
     reasons = []
     if codebase:
         data, why = load(root, COVERAGE, f"{sha}.json")
@@ -53,22 +51,13 @@ def head_coverage(root, branch, codebase):
     return (data, None) if data is not None else (None, ", ".join([*reasons, why]))
 
 
-def base_coverage(root, commit):
-    """Return (data, reason) for a commit of `main`, from the branch `coverage`."""
-    return load(root, COVERAGE, f"{commit}.json")
-
-
 def matched_lines(root, commit, files, data):
     """Return ({file: {line: covered}, or None when no line ran}, [files whose coverage is of another version]).
 
     A file that the coverage does not hold ran in no test: none of its lines ran.
     """
     entries = {entry.get("path"): entry for entry in data["files"]}
-    blobs = {}
-    for line in git(root, "ls-tree", "-r", "-z", commit, "--", *files).stdout.split("\0"):
-        if line:
-            info, path = line.split("\t", 1)
-            blobs[path] = info.split()[2]
+    blobs = blob_ids(root, commit, files)
     lines, stale = {}, []
     for path in files:
         entry = entries.get(path)

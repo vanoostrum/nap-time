@@ -89,6 +89,17 @@ def tools_found():
 needs_swift = unittest.skipUnless(os.environ.get("CI") or tools_found(), "needs Swift and SwiftLint")
 
 
+def git(cwd, *args):
+    """Run git in cwd with a test identity, and return its output."""
+    return subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+
+
 class Repo:
     """A temporary git repo with a `main` branch as the PR base and a `feature` branch as the head."""
 
@@ -98,13 +109,7 @@ class Repo:
         self.write(".claude/craft.md", STACKS)
 
     def git(self, *args):
-        return subprocess.run(
-            ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-            cwd=self.root,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
+        return git(self.root, *args)
 
     def write(self, path, text):
         target = self.root / path

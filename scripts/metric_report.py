@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import ios_coverage
+from git_files import git, relative
 
 CHECKOUT = Path(__file__).resolve().parent.parent
 JSCPD_VERSION = "5.4.3"
@@ -393,10 +394,6 @@ def tool_gaps(found):
 # Files and git.
 
 
-def git(cwd, *args):
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
-
-
 def stack_paths(root):
     """Return the paths that `Stacks` in .claude/craft.md maps to the swift-ios profile."""
     config = root / ".claude" / "craft.md"
@@ -430,13 +427,6 @@ def is_package_source(path):
 def swift_files(root, paths):
     names = git(root, "ls-files", "-z", "--", "*.swift").split("\0")
     return sorted(name for name in names if name and is_measured(name, paths) and (root / name).is_file())
-
-
-def relative(root, name):
-    try:
-        return Path(name).resolve().relative_to(root.resolve()).as_posix()
-    except ValueError:
-        return name
 
 
 # Measurement of one tree.
@@ -746,7 +736,7 @@ def pr_report(root, ref, found, branch):
         reasons = ios_coverage.score(root, sha, [c.path for c in files], coverage, head)
         olds = [c.old_path for c in files if c.old_path in base.functions and c.path in head.crap_files]
         if olds:
-            reasons += ios_coverage.score(root, commit, olds, ios_coverage.base_coverage(root, commit), base)
+            reasons += ios_coverage.score(root, commit, olds, ios_coverage.load(root, ios_coverage.COVERAGE, f"{commit}.json"), base)
         add_crap_reasons(gaps, reasons)
     return header + list(pr_rows(changed, head, base, gaps)) + gap_lines(gaps)
 
