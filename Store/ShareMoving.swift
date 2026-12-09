@@ -3,8 +3,8 @@ import CoreData
 import Foundation
 
 /// The sharing seam of `FamilyStore` in the normal mode: whether this phone owns the family share, whether an object
-/// is in it, and moving objects into it. Test mode has no seam. The store tests use their own through
-/// `@testable import NapTimeStore`.
+/// is in it, and moving objects into it. Test mode has no seam. The store tests use their own fake,
+/// `RecordingShareMoving`, as the **Test seam** rule in `CLAUDE.md` allows.
 @MainActor
 protocol ShareMoving: AnyObject {
   /// This phone owns a family share.

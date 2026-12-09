@@ -290,7 +290,7 @@ public final class FamilyStore {
   /// Runs the work of a store change and waits for it: `sharing` in the normal mode, the merge of overlapping
   /// sleeps, then the moves into the share. A store change is each save of the view context, and each
   /// `NSPersistentStoreRemoteChange` in the normal mode. In-memory stores post no remote change, so the store tests
-  /// call `processStoreChange()` for a local change and `processRemoteChange()` for a remote one.
+  /// call `refresh()` for a local change and `processRemoteChange()` for a remote one.
   func processStoreChange() async {
     storeChanged()
     await run?.value
