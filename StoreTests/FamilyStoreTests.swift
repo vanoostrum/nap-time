@@ -64,28 +64,45 @@ import UniformTypeIdentifiers
 
   // MARK: Children
 
-  @Test @MainActor func addUpdateAndDeleteKeepTheOrderTheyWereAddedIn() async throws {
+  @Test @MainActor func addedChildrenAreListedInTheOrderTheyWereAddedIn() async throws {
     let store = try await load()
     let photo = try image(width: 1024, height: 768, type: .png)
 
-    let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
-    let noah = try await store.add(name: "Noah", birthDate: day(2022, 2, 10), photo: photo)
-    let lou = try await store.add(name: "Lou", birthDate: day(2026, 1, 5), photo: nil)
+    let (mila, noah, lou) = try await addMilaNoahAndLou(to: store, noahsPhoto: photo)
+
     #expect(store.children.map(\.name) == ["Mila", "Noah", "Lou"])
     #expect(store.children.map(\.id) == [mila.id, noah.id, lou.id])
     #expect(store.children.map(\.birthDate) == [day(2025, 3, 12), day(2022, 2, 10), day(2026, 1, 5)])
     #expect(store.children[0].photo == nil)
     #expect(store.children[1].photo == photo)
+  }
+
+  @Test @MainActor func updateChangesTheChildInItsPlace() async throws {
+    let store = try await load()
+    let (mila, _, _) = try await addMilaNoahAndLou(to: store)
 
     try await store.update(mila.id, name: "Mia", birthDate: day(2025, 3, 13), newPhoto: nil)
+
     #expect(store.children.map(\.name) == ["Mia", "Noah", "Lou"])
     #expect(store.children[0].birthDate == day(2025, 3, 13))
+  }
+
+  @Test @MainActor func updateWithoutANewPhotoKeepsThePhoto() async throws {
+    let store = try await load()
+    let photo = try image(width: 1024, height: 768, type: .png)
+    let (_, noah, _) = try await addMilaNoahAndLou(to: store, noahsPhoto: photo)
 
     try await store.update(noah.id, name: "Noah", birthDate: day(2022, 2, 10), newPhoto: nil)
+
     #expect(store.children[1].photo == photo)
+  }
+
+  @Test @MainActor func deleteKeepsTheOrderOfTheOtherChildren() async throws {
+    let store = try await load()
+    let (mila, noah, lou) = try await addMilaNoahAndLou(to: store)
 
     try store.delete(noah.id)
-    #expect(store.children.map(\.name) == ["Mia", "Lou"])
+    #expect(store.children.map(\.name) == ["Mila", "Lou"])
 
     try store.delete(mila.id)
     try store.delete(lou.id)
@@ -120,7 +137,8 @@ import UniformTypeIdentifiers
     try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: photo)
 
     let stored = try #require(store.children.first?.photo)
-    #expect(Array(stored.prefix(2)) == [0xFF, 0xD8])
+    let jpegStartOfImage: [UInt8] = [0xFF, 0xD8]
+    #expect(Array(stored.prefix(2)) == jpegStartOfImage)
     let size = try pixelSize(of: stored)
     #expect(size.width == 1024)
     #expect(size.height == 768)
@@ -371,21 +389,21 @@ import UniformTypeIdentifiers
     #expect(store.sleeps(of: mila.id) == [woke])
   }
 
-  @Test @MainActor func deleteSleepDeletesItAndAnUnknownIDDoesNothing() async throws {
-    let store = try await load(now: "2026-06-21T10:00:00+02:00")
-    let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
-    try store.startSleep(childID: mila.id, at: date("2026-06-20T19:45:00+02:00"), kind: .night)
-    try store.endSleep(childID: mila.id, at: date("2026-06-21T06:55:00+02:00"))
-    try store.startSleep(childID: mila.id, at: date("2026-06-21T08:00:00+02:00"), kind: .nap)
-    try store.endSleep(childID: mila.id, at: date("2026-06-21T09:00:00+02:00"))
-    let sleeps = store.sleeps(of: mila.id)
-
-    try store.deleteSleep(id: UUID())
-    #expect(store.sleeps(of: mila.id) == sleeps)
+  @Test @MainActor func deleteSleepDeletesTheSleep() async throws {
+    let (store, mila, sleeps) = try await storeWithTwoSleepsOfMila()
 
     try store.deleteSleep(id: sleeps[0].id)
+
     #expect(store.sleeps(of: mila.id) == [sleeps[1]])
     #expect(store.sleeps == [sleeps[1]])
+  }
+
+  @Test @MainActor func deleteSleepWithAnUnknownIDDoesNothing() async throws {
+    let (store, mila, sleeps) = try await storeWithTwoSleepsOfMila()
+
+    try store.deleteSleep(id: UUID())
+
+    #expect(store.sleeps(of: mila.id) == sleeps)
   }
 
   // MARK: onSave
@@ -564,6 +582,27 @@ import UniformTypeIdentifiers
   }
 
   // MARK: Helpers
+
+  /// Mila without a photo, Noah with `noahsPhoto`, and Lou without a photo, added in that order.
+  @MainActor private func addMilaNoahAndLou(
+    to store: FamilyStore, noahsPhoto: Data? = nil
+  ) async throws -> (mila: Child, noah: Child, lou: Child) {
+    let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
+    let noah = try await store.add(name: "Noah", birthDate: day(2022, 2, 10), photo: noahsPhoto)
+    let lou = try await store.add(name: "Lou", birthDate: day(2026, 1, 5), photo: nil)
+    return (mila, noah, lou)
+  }
+
+  /// A store with Mila's night and her morning nap, newest first.
+  @MainActor private func storeWithTwoSleepsOfMila() async throws -> (FamilyStore, Child, [Sleep]) {
+    let store = try await load(now: "2026-06-21T10:00:00+02:00")
+    let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
+    try store.startSleep(childID: mila.id, at: date("2026-06-20T19:45:00+02:00"), kind: .night)
+    try store.endSleep(childID: mila.id, at: date("2026-06-21T06:55:00+02:00"))
+    try store.startSleep(childID: mila.id, at: date("2026-06-21T08:00:00+02:00"), kind: .nap)
+    try store.endSleep(childID: mila.id, at: date("2026-06-21T09:00:00+02:00"))
+    return (store, mila, store.sleeps(of: mila.id))
+  }
 
   /// A generated image with two colours, encoded as `type`.
   private func image(width: Int, height: Int, type: UTType) throws -> Data {

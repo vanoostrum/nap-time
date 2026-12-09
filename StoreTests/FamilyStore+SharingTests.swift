@@ -67,9 +67,21 @@ import Testing
       try store.saveSleep(edited)
       #expect(try store.isOnlyOnThisPhone(sleepID: new.id) == onlyHere, "edited sleep of \(name)")
       #expect(store.sleeps(of: child.id).filter { $0.id == new.id }.map(\.end) == [edited.end])
+    }
+  }
+
+  @Test @MainActor func onThePartnerPhoneDeleteSleepDeletesASleepFromTheStoreOfItsChild() async throws {
+    let store = try await load(.partner)
+    for name in ["Mila", "Lou"] {
+      let child = try store.child(named: name)
+      let new = Sleep(
+        id: UUID(), childID: child.id, start: date("2026-06-21T08:00:00+02:00"),
+        end: date("2026-06-21T09:00:00+02:00"), kind: .nap)
+      try store.saveSleep(new)
 
       try store.deleteSleep(id: new.id)
-      #expect(!store.sleeps(of: child.id).contains { $0.id == new.id })
+
+      #expect(!store.sleeps(of: child.id).contains { $0.id == new.id }, "sleep of \(name)")
     }
   }
 
@@ -94,16 +106,20 @@ import Testing
     #expect(store.sleeps(of: mila.id).count == 2)
   }
 
-  @Test @MainActor func overlappingSleepsMergeAndAMergedSleepCanPass24Hours() async throws {
+  @Test @MainActor func overlappingSleepsMergeIntoOne() async throws {
     let store = try await load(.overlapping, now: "2026-06-22T07:30:00+02:00")
     let mila = try store.child(named: "Mila")
-    let noah = try store.child(named: "Noah")
 
     let milas = store.sleeps(of: mila.id)
     #expect(milas.filter(\.isRunning).isEmpty)
     #expect(milas.first?.start == date("2026-06-21T19:42:00+02:00"))
     #expect(milas.first?.end == date("2026-06-22T06:50:00+02:00"))
     #expect(milas.count == 2)
+  }
+
+  @Test @MainActor func aMergedSleepCanPass24Hours() async throws {
+    let store = try await load(.overlapping, now: "2026-06-22T07:30:00+02:00")
+    let noah = try store.child(named: "Noah")
 
     let noahs = store.sleeps(of: noah.id)
     #expect(noahs.count == 1)
