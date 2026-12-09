@@ -37,20 +37,37 @@ struct EndSleepIntent: LiveActivityIntent {
   @MainActor
   func perform() async throws -> some IntentResult {
     guard let childID = UUID(uuidString: childID), let sleepID = UUID(uuidString: sleepID) else { return .result() }
-    // 1 and 2: end the sleep only when it is the child's running sleep, so "Awake" never ends a newer sleep.
-    if let store = await access.loaded(),
-      SleepTimerRule.awakeEndsSleep(sleepID: sleepID, childSleeps: store.sleeps(of: childID))
-    {
-      // A sleep under 1 minute is deleted, as with "Wake up".
-      try store.endSleep(childID: childID, at: Date())
+    // 1: end the sleep only when it is the child's running sleep, so "Awake" never ends a newer sleep.
+    // A sleep under 1 minute is deleted, as with "Wake up".
+    let store = await access.loaded()
+    let outcome = SleepTimerRule.awake(sleepID: sleepID, childSleeps: store?.sleeps(of: childID)) {
+      try store?.endSleep(childID: childID, at: Date())
     }
-    // 3: the backup for the nudges of CRAFT-52.
-    let nudge = NudgeID.longSleep(sleepID: sleepID)
-    UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [nudge])
-    Self.logger.info("Awake removed the pending notification request \(nudge, privacy: .public)")
-    // 4: close the card at once. Another timer of the child stays for the next reconcile.
-    await Self.endTimers(of: sleepID)
+    // 2: a failure keeps the nudge and the card, so the card keeps counting and shows the parent that the sleep runs.
+    Self.logFailure(of: outcome)
+    if outcome.closesTimer {
+      // 3: the backup for the nudges of CRAFT-52.
+      let nudge = NudgeID.longSleep(sleepID: sleepID)
+      UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [nudge])
+      Self.logger.info("Awake removed the pending notification request \(nudge, privacy: .public)")
+      // 4: close the card at once. Another timer of the child stays for the next reconcile.
+      await Self.endTimers(of: sleepID)
+    }
     return .result()
+  }
+
+  /// iOS shows no alert for a Live Activity button, so a failure of "Awake" is only logged.
+  private static func logFailure(of outcome: AwakeOutcome) {
+    if case .storeNotLoaded = outcome {
+      logger.error("Awake did not end the sleep: the family store did not load")
+    }
+    if case .endFailed(let error) = outcome {
+      logger.error(
+        """
+        Awake did not end the sleep: \(String(reflecting: type(of: error)), privacy: .public) \
+        \((error as NSError).code, privacy: .public): \(String(describing: error), privacy: .private)
+        """)
+    }
   }
 
   /// `Activity` is not Sendable, so the timers are found and ended outside the main actor.
