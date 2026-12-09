@@ -20,6 +20,11 @@ def relative(root, name):
         return name
 
 
+def is_dirty(root):
+    """True when a tracked file of the checkout at root has uncommitted changes."""
+    return bool(git(root, "status", "--porcelain", "--untracked-files=no").strip())
+
+
 def blob_ids(root, commit, paths=()):
     """Return {repo path: git blob id} of each file of commit, or only of paths when it names some."""
     blobs = {}

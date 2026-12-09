@@ -30,9 +30,10 @@ def attempt(coverage, sha, remote):
         # A failed fetch leaves an empty orphan branch. If the branch exists after all, the push is rejected.
         try:
             git(work, "fetch", "-q", "--depth", "1", remote, f"refs/heads/{BRANCH}")
-            git(work, "reset", "-q", "--hard", "FETCH_HEAD")
         except subprocess.CalledProcessError:
             pass
+        else:
+            git(work, "reset", "-q", "--hard", "FETCH_HEAD")
         shutil.copyfile(coverage, work / f"{sha}.json")
         git(work, "add", f"{sha}.json")
         git(work, *BOT, "commit", "-q", "--allow-empty", "-m", f"Coverage for {sha}")

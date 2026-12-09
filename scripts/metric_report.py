@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import ios_coverage
-from git_files import git, relative
+from git_files import git, is_dirty, relative
 
 CHECKOUT = Path(__file__).resolve().parent.parent
 JSCPD_VERSION = "5.4.3"
@@ -762,8 +762,7 @@ def codebase_report(root, found, branch):
 
 def head_line(root):
     sha = git(root, "rev-parse", "HEAD").strip()
-    dirty = git(root, "status", "--porcelain", "--untracked-files=no").strip()
-    return f"Head: {sha}-dirty" if dirty else f"Head: {sha}"
+    return f"Head: {sha}-dirty" if is_dirty(root) else f"Head: {sha}"
 
 
 def main(argv=None):

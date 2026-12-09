@@ -11,7 +11,7 @@ the executable lines in its body, here and for the `swift test` coverage of the 
 import json
 import subprocess
 
-from git_files import blob_ids, git
+from git_files import blob_ids, git, is_dirty
 
 COVERAGE = "coverage"
 STALE = "coverage of another version"
@@ -38,7 +38,7 @@ def load(root, branch, name):
 
 def head_coverage(root, branch, codebase):
     """Return (data, reason) for HEAD: from `coverage` first in the codebase form, then from screenshots/<branch>."""
-    if git(root, "status", "--porcelain", "--untracked-files=no").strip():
+    if is_dirty(root):
         return None, "uncommitted changes"
     sha = git(root, "rev-parse", "HEAD").strip()
     reasons = []
