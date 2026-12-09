@@ -437,6 +437,46 @@ import UniformTypeIdentifiers
     #expect(calls == 1)
   }
 
+  /// A remote change with nothing to merge calls `onSave` once, after the store has read the new sleep.
+  @Test @MainActor func aRemoteChangeCallsOnSaveOnce() async throws {
+    let store = try await load(.family, now: "2026-06-22T07:30:00+02:00")
+    var calls = 0
+    store.onSave = { calls += 1 }
+    let mila = try #require(store.children.first { $0.name == "Mila" })
+    let nap = Sleep(
+      id: UUID(), childID: mila.id, start: date("2026-06-21T13:00:00+02:00"), end: date("2026-06-21T14:00:00+02:00"),
+      kind: .nap)
+    try store.insertAsIfSynced(nap)
+
+    await store.processRemoteChange()
+
+    #expect(store.sleeps.contains(nap))
+    #expect(calls == 1)
+  }
+
+  /// A remote change with overlapping sleeps calls `onSave` twice: once for the merge save, once at the end. The
+  /// store change that the merge save queued adds no call.
+  @Test @MainActor func aRemoteChangeWithAMergeCallsOnSaveTwice() async throws {
+    let store = try await load(.family, now: "2026-06-22T07:30:00+02:00")
+    var calls = 0
+    store.onSave = { calls += 1 }
+    let mila = try #require(store.children.first { $0.name == "Mila" })
+    for (start, end) in [("13:00", "14:00"), ("13:30", "15:00")] {
+      try store.insertAsIfSynced(
+        Sleep(
+          id: UUID(), childID: mila.id, start: date("2026-06-21T\(start):00+02:00"),
+          end: date("2026-06-21T\(end):00+02:00"), kind: .nap))
+    }
+
+    await store.processRemoteChange()
+    await store.processStoreChange()
+
+    let naps = store.sleeps(of: mila.id).filter { $0.kind == .nap }
+    #expect(naps.map(\.start) == [date("2026-06-21T13:00:00+02:00")])
+    #expect(naps.map(\.end) == [date("2026-06-21T15:00:00+02:00")])
+    #expect(calls == 2)
+  }
+
   /// Criterion 24 of CRAFT-50: a placement save and a successful move into the share each call `onSave` once. A
   /// failed move does not.
   @Test @MainActor func moveIntoShareCallsOnSaveOnce() async throws {

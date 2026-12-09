@@ -41,12 +41,12 @@ public final class FamilyStore {
   /// The children in the shared store, in the order they were added: the family that this phone joined.
   public private(set) var sharedStoreChildren: [Child] = []
 
-  /// Runs after each change that this phone writes: each save of a child or a sleep (also the merge save), each
-  /// move into the share, the writes after `acceptShare(_:)`, and each change of `sharing`. The app sets it once,
-  /// to reconcile the sleep timers and to plan the nudges.
+  /// Runs after each change of the store: each save of a child or a sleep (also the merge save), each move into the
+  /// share, the writes after `acceptShare(_:)`, each change of `sharing`, and the end of the store-change work after
+  /// each remote change. The app sets it once, to reconcile the sleep timers and to plan the nudges.
   @ObservationIgnored public var onSave: (() -> Void)?
 
-  public let container: NSPersistentCloudKitContainer
+  let container: NSPersistentCloudKitContainer
   let privateStore: NSPersistentStore
   let sharedStore: NSPersistentStore
   let mode: AppMode
@@ -278,11 +278,18 @@ public final class FamilyStore {
 
   /// Runs the work of a store change and waits for it: `sharing` in the normal mode, the merge of overlapping
   /// sleeps, then the moves into the share. A store change is each save of the view context, and each
-  /// `NSPersistentStoreRemoteChange` in the normal mode. In-memory stores post no remote change, so the store
-  /// tests call this to stand in for one.
+  /// `NSPersistentStoreRemoteChange` in the normal mode. In-memory stores post no remote change, so the store tests
+  /// call `processStoreChange()` for a local change and `processRemoteChange()` for a remote one.
   func processStoreChange() async {
     storeChanged()
     await run?.value
+  }
+
+  /// A remote change, such as a change from the other phone: the work of a store change, then `onSave`, so the app
+  /// follows the new data.
+  func processRemoteChange() async {
+    await processStoreChange()
+    onSave?()
   }
 
   /// Starts the work of a store change after the run before it.
@@ -330,13 +337,31 @@ public final class FamilyStore {
       center.addObserver(
         forName: .NSPersistentStoreRemoteChange, object: container.persistentStoreCoordinator, queue: .main
       ) { [weak self] _ in
-        MainActor.assumeIsolated { self?.storeChanged() }
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          Task { await self.processRemoteChange() }
+        }
       })
     observers.append(
       center.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { [weak self] _ in
         MainActor.assumeIsolated { self?.storeChanged() }
       })
   }
+
+  #if DEBUG
+    /// Fills the development CloudKit schema from the model, off the main actor (ADR 0011). One call covers the
+    /// private and the shared store: record types belong to the container. A Release build has no code for it.
+    public func initializeCloudKitSchema() async throws {
+      // NSPersistentCloudKitContainer has no Sendable annotation. The schema call reads only its model and options.
+      nonisolated(unsafe) let container = container
+      try await Self.initializeCloudKitSchema(of: container)
+    }
+
+    @concurrent
+    private nonisolated static func initializeCloudKitSchema(of container: NSPersistentCloudKitContainer) async throws {
+      try container.initializeCloudKitSchema(options: [])
+    }
+  #endif
 
   // MARK: Test seams
 
