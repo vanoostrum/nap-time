@@ -1,4 +1,6 @@
 import Core
+import NapTimeStore
+import OSLog
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -23,7 +25,8 @@ struct ChildFormView: View {
   /// Saves the trimmed name, the birthdate, and the picked image data (`nil` when no photo was picked).
   let onSave: (String, BirthDate, Data?) async throws -> Void
   var onCancel: () -> Void = {}
-  var onDelete: () -> Void = {}
+  /// Deletes the child. When it throws, the form stays open under the delete alert.
+  var onDelete: () throws -> Void = {}
 
   @State private var name: String
   @State private var birthDate: BirthDate?
@@ -35,12 +38,16 @@ struct ChildFormView: View {
   @State private var isSaving = false
   @State private var isLoadingPhoto = false
   @State private var errorText: String?
+  /// The failed delete, shown in an alert over the form.
+  @State private var failure: FailedAction?
   @FocusState private var nameIsFocused: Bool
+
+  private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "FamilyStore")
 
   init(
     kind: ChildFormKind, today: BirthDate, calendar: Calendar, onlyOnThisPhone: Bool = false,
     onSave: @escaping (String, BirthDate, Data?) async throws -> Void,
-    onCancel: @escaping () -> Void = {}, onDelete: @escaping () -> Void = {}
+    onCancel: @escaping () -> Void = {}, onDelete: @escaping () throws -> Void = {}
   ) {
     self.kind = kind
     self.today = today
@@ -56,6 +63,10 @@ struct ChildFormView: View {
       _name = State(initialValue: "")
       _birthDate = State(initialValue: nil)
     }
+  }
+
+  private var isFirst: Bool {
+    if case .first = kind { true } else { false }
   }
 
   private var savedChild: Child? {
@@ -90,14 +101,14 @@ struct ChildFormView: View {
     ZStack {
       Theme.daySkyMid.ignoresSafeArea()
       VStack(spacing: 12) {
-        header
+        FormHeader(title: title, onCancel: isFirst ? nil : onCancel)
         photoPicker
         nameField
         birthDateField
         buttons
           .opacity(confirmsDelete ? 0 : 1)
           .accessibilityHidden(confirmsDelete)
-        if case .first = kind {
+        if isFirst {
           Text("Does your partner already use Nap Time? Open the invite link from your partner instead.")
             .font(.baloo(15))
             .multilineTextAlignment(.center)
@@ -108,10 +119,15 @@ struct ChildFormView: View {
       .foregroundStyle(Theme.navy)
       .padding(.horizontal, 20)
       if confirmsDelete, let savedChild {
-        deleteConfirmation(savedChild)
+        DeleteConfirmation(
+          title: "Delete \(savedChild.name)?",
+          text: DeleteText.child(name: savedChild.name, onlyOnThisPhone: onlyOnThisPhone),
+          buttonTitle: "Delete \(savedChild.name)", onDelete: { delete(savedChild) },
+          onCancel: { confirmsDelete = false })
       }
     }
     .sheet(isPresented: $showsDatePicker) { datePickerSheet }
+    .failureAlert($failure)
     .onChange(of: pickedItem) { _, item in
       guard let item else { return }
       loadPhoto(item)
@@ -121,29 +137,6 @@ struct ChildFormView: View {
   }
 
   // MARK: Parts
-
-  private var header: some View {
-    HStack(spacing: 12) {
-      if case .first = kind {
-        titleText
-      } else {
-        Button("Cancel", action: onCancel)
-          .font(.baloo(19, .bold))
-          .frame(minWidth: 64, alignment: .leading)
-          .accessibilityIdentifier("cancel")
-        titleText
-        Color.clear.frame(width: 64, height: 1)
-      }
-    }
-    .frame(minHeight: 44)
-  }
-
-  private var titleText: some View {
-    Text(title)
-      .font(.baloo(30, .extraBold))
-      .frame(maxWidth: .infinity)
-      .multilineTextAlignment(.center)
-  }
 
   private var photoPicker: some View {
     PhotosPicker(selection: $pickedItem, matching: .images) {
@@ -203,7 +196,7 @@ struct ChildFormView: View {
         .padding(.leading, 6)
       Button {
         nameIsFocused = false
-        draftDate = clampedDraft()
+        draftDate = BirthDateLimits.wheelStart(chosen: birthDate, today: today, limits: limits).date(in: calendar)
         showsDatePicker = true
       } label: {
         HStack {
@@ -254,66 +247,21 @@ struct ChildFormView: View {
   }
 
   private var datePickerSheet: some View {
-    VStack(spacing: 0) {
-      HStack {
-        Spacer()
-        Button("Done") {
-          birthDate = BirthDate(draftDate, in: calendar)
-          showsDatePicker = false
-        }
-        .font(.baloo(19, .bold))
-        .foregroundStyle(Theme.navy)
-      }
-      DatePicker(
-        "Birthdate", selection: $draftDate,
-        in: limits.lowerBound.date(in: calendar)...limits.upperBound.date(in: calendar),
-        displayedComponents: .date
-      )
-      .datePickerStyle(.wheel)
-      .labelsHidden()
-    }
-    .padding(20)
-    .environment(\.calendar, calendar)
-    .environment(\.timeZone, calendar.timeZone)
-    .environment(\.locale, calendar.locale ?? Locale(identifier: "en_GB"))
-    .presentationDetents([.height(320)])
-  }
-
-  private func deleteConfirmation(_ child: Child) -> some View {
-    ZStack(alignment: .bottom) {
-      Theme.scrim.ignoresSafeArea()
-      VStack(spacing: 10) {
-        Text("Delete \(child.name)?")
-          .font(.baloo(26, .extraBold))
-          .accessibilityAddTraits(.isHeader)
-        Text(DeleteText.child(name: child.name, onlyOnThisPhone: onlyOnThisPhone))
-          .font(.baloo(17))
-        Button("Delete \(child.name)", action: onDelete)
-          .buttonStyle(PrimaryButtonStyle(destructive: true))
-          .padding(.top, 6)
-          .accessibilityIdentifier("confirm-delete")
-        Button("Cancel") { confirmsDelete = false }
-          .font(.baloo(19, .bold))
-          .padding(8)
-          .accessibilityIdentifier("confirm-cancel")
-      }
-      .foregroundStyle(Theme.navy)
-      .multilineTextAlignment(.center)
-      .fixedSize(horizontal: false, vertical: true)
-      .padding(EdgeInsets(top: 22, leading: 20, bottom: 16, trailing: 20))
-      .background(.white, in: RoundedRectangle(cornerRadius: 30))
-      .padding(.horizontal, 12)
-    }
+    WheelSheet(
+      calendar: calendar,
+      onDone: {
+        birthDate = BirthDate(draftDate, in: calendar)
+        showsDatePicker = false
+      },
+      picker: {
+        DatePicker(
+          "Birthdate", selection: $draftDate,
+          in: limits.lowerBound.date(in: calendar)...limits.upperBound.date(in: calendar),
+          displayedComponents: .date)
+      })
   }
 
   // MARK: Actions
-
-  /// The date the wheel opens on: the chosen birthdate, or today, inside the limits.
-  private func clampedDraft() -> Date {
-    let day = birthDate ?? today
-    let clamped = min(max(day, limits.lowerBound), limits.upperBound)
-    return clamped.date(in: calendar)
-  }
 
   /// Loads the picked photo. Save stays disabled until the load ends.
   private func loadPhoto(_ item: PhotosPickerItem) {
@@ -323,10 +271,24 @@ struct ChildFormView: View {
       do {
         guard let data = try await item.loadTransferable(type: Data.self) else { throw CocoaError(.fileReadUnknown) }
         pickedPhoto = data
+      } catch is CancellationError {
+        // The form closed.
       } catch {
+        Self.logger.failure("The photo did not load", error: error)
         errorText = "Nap Time could not load this photo. Try another one."
       }
       isLoadingPhoto = false
+    }
+  }
+
+  /// Tries the delete before the form closes. On failure, the confirmation closes, and the alert shows over the form.
+  private func delete(_ child: Child) {
+    do {
+      try onDelete()
+    } catch {
+      Self.logger.failure("Deleting the child failed", error: error)
+      confirmsDelete = false
+      failure = .deleteChild(name: child.name)
     }
   }
 
@@ -337,7 +299,10 @@ struct ChildFormView: View {
     Task {
       do {
         try await onSave(validName, birthDate, pickedPhoto)
+      } catch is CancellationError {
+        // The form closed.
       } catch {
+        Self.logger.failure("Saving the child failed", error: error)
         errorText = "Nap Time could not save this. Try again."
       }
       isSaving = false

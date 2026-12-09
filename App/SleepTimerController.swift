@@ -17,25 +17,21 @@ final class SleepTimerController {
 
   private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "SleepTimer")
   /// The silent sound of a scheduled start, in the app bundle: Theo wants no sound at 04:00.
-  static let silence = "Silence.caf"
+  private static let silence = "Silence.caf"
 
   init(store: FamilyStore, mode: AppMode) {
     self.store = store
     self.isEnabled = mode.areLiveActivitiesEnabled
   }
 
-  /// Reconciles once for the launch. `AppModel` runs the other triggers.
-  func start() {
-    reconcile()
-  }
-
   /// "Sleep time" or "Nap time": requests the timer of the child's running sleep. It requests none when the child already has a
   /// pending or showing timer for that sleep, so a double tap gives one timer.
   func requestTimer(for childID: Child.ID) {
-    guard isEnabled, let sleep = store.sleeps(of: childID).first(where: \.isRunning),
+    guard isEnabled,
+      let sleep = SleepTimerRule.requestedSleep(
+        childSleeps: store.sleeps(of: childID), timerSleepIDs: Self.timers.map(\.content.state.sleepID)),
       let index = store.children.firstIndex(where: { $0.id == childID })
     else { return }
-    guard !Self.timers.contains(where: { $0.content.state.sleepID == sleep.id }) else { return }
     let attributes = SleepTimerAttributes(
       childID: childID, childName: store.children[index].name, avatarColorIndex: index,
       showsFrom: SleepTimerRule.start(for: sleep, now: Date(), timeZone: .current))
@@ -99,7 +95,7 @@ final class SleepTimerController {
       }
     } catch {
       // Live Activities that are off for the app give no timer and no error.
-      Self.logger.error("The sleep timer was not requested: \(String(describing: error), privacy: .public)")
+      Self.logger.failure("The sleep timer was not requested", error: error)
     }
   }
 

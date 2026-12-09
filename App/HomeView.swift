@@ -13,25 +13,15 @@ struct HomeView: View {
   /// The kind of sleep a tap on the main button starts now. It gives the button's title while the child is awake.
   var startKind: SleepKind = .night
   var message: String?
-  var onSelect: (Child.ID) -> Void = { _ in }
-  var onAdd: () -> Void = {}
-  var onEdit: (Child.ID) -> Void = { _ in }
-  var onSleep: () -> Void = {}
-  var onWake: () -> Void = {}
-  /// "Add a sleep from earlier", or "Woke earlier? Set the time" while a sleep runs.
-  var onSleepLink: () -> Void = {}
-  /// A tap on the status line. `nil` when there is no sleep to open.
-  var onStatusLine: (() -> Void)?
-  /// A tap on the tab bar. `nil` hides the tab bar, as with no children.
-  var onTab: ((AppTab) -> Void)?
-  /// The gear, which opens Settings. `nil` hides it.
-  var onSettings: (() -> Void)?
+  /// A tap on the status line opens a sleep: the running sleep, or else the last sleep.
+  var canOpenStatusLine = false
+  /// Each tap on the home screen, as one `HomeAction`.
+  var onAction: (HomeAction) -> Void = { _ in }
 
   /// Counts taps on the main button, for the haptic tap.
   @State private var mainButtonTaps = 0
-  /// When the main button last took a tap. "Wake up" replaces "Nap time" or "Sleep time" in the same place,
-  /// so a fast second tap would end the sleep it just started; such a tap is ignored.
-  @State private var lastMainButtonTap = Date.distantPast
+  /// Ignores a fast second tap on the main button, which would end the sleep the first tap just started.
+  @State private var mainButtonGuard = MainButtonGuard()
 
   private var selectedIndex: Int? { children.firstIndex { $0.id == selectedID } }
   private var sky: SkyPhase { status?.sky ?? .day }
@@ -68,10 +58,8 @@ struct HomeView: View {
             mainButton(children[index], status: status)
             sleepLink(sleeping: status.isSleeping)
           }
-          .padding(.bottom, onTab == nil ? 20 : 8)
-          if let onTab {
-            TabBar(current: .today, sky: sky, onSelect: onTab)
-          }
+          .padding(.bottom, 8)
+          TabBar(current: .today, sky: sky, onSelect: { onAction(.tab($0)) })
         }
       }
       .padding(.horizontal, 24)
@@ -88,7 +76,9 @@ struct HomeView: View {
       ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
         avatar(child, index: index)
       }
-      Button(action: onAdd) {
+      Button {
+        onAction(.add)
+      } label: {
         Text("+")
           .font(.baloo(26, .bold))
           .foregroundStyle(colors.add)
@@ -97,17 +87,17 @@ struct HomeView: View {
       }
       .accessibilityLabel("Add a child")
       Spacer(minLength: 0)
-      if let onSettings {
-        Button(action: onSettings) {
-          Image(systemName: "gearshape")
-            .font(.system(size: 22, weight: .bold))
-            .foregroundStyle(colors.gearInk)
-            .frame(width: 48, height: 48)
-            .background(Circle().fill(colors.gearFill))
-        }
-        .accessibilityLabel("Settings")
-        .accessibilityIdentifier("gear")
+      Button {
+        onAction(.settings)
+      } label: {
+        Image(systemName: "gearshape")
+          .font(.system(size: 22, weight: .bold))
+          .foregroundStyle(colors.gearInk)
+          .frame(width: 48, height: 48)
+          .background(Circle().fill(colors.gearFill))
       }
+      .accessibilityLabel("Settings")
+      .accessibilityIdentifier("gear")
     }
   }
 
@@ -120,15 +110,15 @@ struct HomeView: View {
       // One gesture, so a touch and hold never also counts as a tap.
       .gesture(
         LongPressGesture(minimumDuration: 0.5)
-          .onEnded { _ in onEdit(child.id) }
-          .exclusively(before: TapGesture().onEnded { onSelect(child.id) })
+          .onEnded { _ in onAction(.edit(child.id)) }
+          .exclusively(before: TapGesture().onEnded { onAction(.select(child.id)) })
       )
       .accessibilityElement()
       .accessibilityLabel(child.name)
       .accessibilityIdentifier("avatar")
       .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-      .accessibilityAction { onSelect(child.id) }
-      .accessibilityAction(named: "Edit \(child.name)") { onEdit(child.id) }
+      .accessibilityAction { onAction(.select(child.id)) }
+      .accessibilityAction(named: "Edit \(child.name)") { onAction(.edit(child.id)) }
   }
 
   private func selectedChild(_ child: Child, index: Int) -> some View {
@@ -158,10 +148,14 @@ struct HomeView: View {
       .font(.baloo(20, .semiBold))
       .foregroundStyle(colors.line)
       .multilineTextAlignment(.center)
-    if let onStatusLine {
-      Button(action: onStatusLine) { text }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("status-line")
+    if canOpenStatusLine {
+      Button {
+        onAction(.statusLine)
+      } label: {
+        text
+      }
+      .buttonStyle(.plain)
+      .accessibilityIdentifier("status-line")
     } else {
       text.accessibilityIdentifier("status-line")
     }
@@ -169,7 +163,9 @@ struct HomeView: View {
 
   /// The underlined link below the main button.
   private func sleepLink(sleeping: Bool) -> some View {
-    Button(action: onSleepLink) {
+    Button {
+      onAction(.sleepLink)
+    } label: {
       Text(sleeping ? "Woke earlier? Set the time" : "Add a sleep from earlier")
         .font(.baloo(19, .semiBold))
         .underline()
@@ -186,11 +182,9 @@ struct HomeView: View {
     let sleeping = status.isSleeping
     let title = sleeping ? "Wake up" : startKind.startTitle
     return Button {
-      let now = Date()
-      guard now.timeIntervalSince(lastMainButtonTap) >= 0.5 else { return }
-      lastMainButtonTap = now
+      guard mainButtonGuard.accepts(at: ContinuousClock.now) else { return }
       mainButtonTaps += 1
-      sleeping ? onWake() : onSleep()
+      onAction(sleeping ? .wake : .sleep)
     } label: {
       Label {
         Text(title)
@@ -205,6 +199,28 @@ struct HomeView: View {
     .transition(.opacity)
     .id(sleeping)
   }
+}
+
+/// A tap on the home screen.
+enum HomeAction {
+  /// A tap on an avatar.
+  case select(Child.ID)
+  /// "+" in the switcher.
+  case add
+  /// A touch and hold on an avatar.
+  case edit(Child.ID)
+  /// "Nap time" or "Sleep time".
+  case sleep
+  /// "Wake up".
+  case wake
+  /// "Add a sleep from earlier", or "Woke earlier? Set the time" while a sleep runs.
+  case sleepLink
+  /// The status line.
+  case statusLine
+  /// The tab bar.
+  case tab(AppTab)
+  /// The gear, which opens Settings.
+  case settings
 }
 
 /// The colours of the home screen on each sky, from `design/gallery.css`.
@@ -264,7 +280,7 @@ struct MainButtonStyle: ButtonStyle {
   }
 }
 
-struct MainButtonLabelStyle: LabelStyle {
+private struct MainButtonLabelStyle: LabelStyle {
   let iconColor: Color
 
   func makeBody(configuration: Configuration) -> some View {
@@ -331,13 +347,13 @@ private struct SunIcon: Shape {
   ]
 
   func path(in rect: CGRect) -> Path {
-    let scale = rect.width / 24
-    func point(_ p: CGPoint) -> CGPoint { CGPoint(x: rect.minX + p.x * scale, y: rect.minY + p.y * scale) }
+    let corner = rect.galleryPoint(8, 8)
+    let side = rect.width / 24 * 8
     var path = Path()
-    path.addEllipse(in: CGRect(x: rect.minX + 8 * scale, y: rect.minY + 8 * scale, width: 8 * scale, height: 8 * scale))
+    path.addEllipse(in: CGRect(x: corner.x, y: corner.y, width: side, height: side))
     for (start, end) in Self.rays {
-      path.move(to: point(start))
-      path.addLine(to: point(end))
+      path.move(to: rect.galleryPoint(start.x, start.y))
+      path.addLine(to: rect.galleryPoint(end.x, end.y))
     }
     return path
   }

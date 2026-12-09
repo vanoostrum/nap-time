@@ -14,8 +14,11 @@ struct SettingsView: View {
   let onDone: () -> Void
 
   @State private var cover: Cover?
-  @State private var failedButton: SettingsShareButton?
+  /// A failed open, save, leave, or stop of sharing, shown in an alert.
+  @State private var failure: FailedAction?
   @State private var opensSharing = false
+  /// Shows the iCloud sharing sheet.
+  @State private var sharing = CloudSharing()
 
   private enum Cover: Identifiable {
     case add
@@ -25,6 +28,13 @@ struct SettingsView: View {
       switch self {
       case .add: "add"
       case .edit(let id): id.uuidString
+      }
+    }
+
+    var kind: ChildCover.Kind {
+      switch self {
+      case .add: .add
+      case .edit(let id): .edit(id)
       }
     }
   }
@@ -59,14 +69,7 @@ struct SettingsView: View {
     .fullScreenCover(item: $cover) { cover in
       coverView(cover)
     }
-    .alert(
-      failedButton?.failureTitle ?? "",
-      isPresented: Binding(get: { failedButton != nil }, set: { _ in failedButton = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(SettingsShareButton.failureText)
-    }
+    .failureAlert($failure)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("settings")
   }
@@ -186,37 +189,15 @@ struct SettingsView: View {
     .background(RoundedRectangle(cornerRadius: 24).fill(.white))
   }
 
-  @ViewBuilder private func coverView(_ cover: Cover) -> some View {
-    switch cover {
-    case .add:
-      ChildFormView(
-        kind: .another, today: today, calendar: calendar,
-        onSave: { name, birthDate, photo in
-          let child = try await store.add(name: name, birthDate: birthDate, photo: photo)
-          onAdded(child.id)
-          self.cover = nil
-        },
-        onCancel: { self.cover = nil })
-    case .edit(let id):
-      if let index = store.children.firstIndex(where: { $0.id == id }) {
-        ChildFormView(
-          kind: .edit(store.children[index], index: index), today: today, calendar: calendar,
-          onlyOnThisPhone: store.onlyOnThisPhone.contains(id),
-          onSave: { name, birthDate, photo in
-            try await store.update(id, name: name, birthDate: birthDate, newPhoto: photo)
-            self.cover = nil
-          },
-          onCancel: { self.cover = nil },
-          onDelete: {
-            self.cover = nil
-            // Deleting the last child closes Settings, and the app opens "Add your child".
-            if store.children.count == 1 { onDone() }
-            do {
-              try store.delete(id)
-            } catch {
-              Self.logger.error("Delete failed: \(String(describing: error), privacy: .public)")
-            }
-          })
+  /// An added child shows on the home screen. Deleting the last child closes Settings, and the app opens
+  /// "Add your child".
+  private func coverView(_ cover: Cover) -> some View {
+    ChildCover(store: store, kind: cover.kind, today: today, calendar: calendar) { outcome in
+      self.cover = nil
+      switch outcome {
+      case .added(let id): onAdded(id)
+      case .deleted(wasLast: true): onDone()
+      case .cancelled, .saved, .deleted(wasLast: false): break
       }
     }
   }
@@ -229,10 +210,12 @@ struct SettingsView: View {
     Task {
       do {
         let share = try await store.share()
-        CloudSharing.shared.present(share, store: store)
+        sharing.present(share, store: store) { failure = $0 }
+      } catch is CancellationError {
+        // Nothing to show.
       } catch {
-        Self.logger.error("Sharing failed: \(String(describing: error), privacy: .public)")
-        failedButton = button
+        Self.logger.failure("Sharing failed", error: error)
+        failure = .openSharing(button)
       }
       opensSharing = false
     }

@@ -63,7 +63,7 @@ public struct WeekStats: Sendable {
     case empty
   }
 
-  public enum Judgement: Sendable {
+  public enum Judgement: CaseIterable, Sendable {
     case inRange
     case tooLittle
     case tooMuch

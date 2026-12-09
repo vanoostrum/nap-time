@@ -14,6 +14,8 @@ struct RootView: View {
   /// The app is accepting the share of an opened invite.
   @State private var acceptRunning = false
   @State private var inviteAlert: InviteAlert?
+  /// The failed "Sleep time", "Nap time", or "Wake up", shown in an alert on the home screen.
+  @State private var failure: FailedAction?
 
   private enum Cover: Identifiable {
     case settings
@@ -56,9 +58,10 @@ struct RootView: View {
     }
   }
 
-  private var invites: OpenedInvites { .shared }
+  /// The invite that the partner opened.
+  @Environment(OpenedInvites.self) private var invites
   /// The owner of the store, the selected child, the tab, and the pending join, created at launch.
-  private var model: AppModel { .shared }
+  @Environment(AppModel.self) private var model
 
   private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "FamilyStore")
 
@@ -129,7 +132,7 @@ struct RootView: View {
             ChartsView(
               child: child, sleeps: store.sleeps(of: child.id), now: now, timeZone: calendar.timeZone,
               onAddSleep: { cover = .sleep(.new($0, childID: child.id)) },
-              onEditSleep: { cover = .sleep($0.isRunning ? .runningStart($0) : .edit($0)) },
+              onEditSleep: { cover = .sleep(.editing($0)) },
               onTab: { model.tab = $0 }
             )
             // A new child opens Charts on the opening week again.
@@ -141,16 +144,11 @@ struct RootView: View {
               status: selected.map { ChildStatus(sleeps: store.sleeps(of: $0), now: now, in: calendar.timeZone) },
               // The same guess as startSleep, so the title says what a tap starts, and it changes at 06:00 and 18:00.
               startKind: SleepKind.guess(start: now, in: calendar.timeZone),
-              onSelect: { model.select($0) },
-              onAdd: { cover = .addAnother },
-              onEdit: { cover = .edit($0) },
-              onSleep: { if let selected { startSleep(selected, store: store) } },
-              onWake: { if let selected { endSleep(selected, store: store) } },
-              onSleepLink: { if let selected { openSleepLink(selected, store: store, now: now) } },
-              onStatusLine: selected.flatMap { statusLineAction($0, store: store) },
-              onTab: { model.tab = $0 },
-              onSettings: { cover = .settings }
+              canOpenStatusLine: selected.flatMap { SleepFormMode.statusLine(childSleeps: store.sleeps(of: $0)) }
+                != nil,
+              onAction: { handle($0, selected: selected, store: store, now: now) }
             )
+            .failureAlert($failure)
           }
         }
         .fullScreenCover(item: $cover) { cover in
@@ -168,33 +166,9 @@ struct RootView: View {
         onAdded: { model.select($0) },
         onDone: { self.cover = nil })
     case .addAnother:
-      ChildFormView(
-        kind: .another, today: today, calendar: calendar,
-        onSave: { name, birthDate, photo in
-          let child = try await store.add(name: name, birthDate: birthDate, photo: photo)
-          model.select(child.id)
-          self.cover = nil
-        },
-        onCancel: { self.cover = nil })
+      childCover(.add, store: store)
     case .edit(let id):
-      if let index = store.children.firstIndex(where: { $0.id == id }) {
-        ChildFormView(
-          kind: .edit(store.children[index], index: index), today: today, calendar: calendar,
-          onlyOnThisPhone: store.onlyOnThisPhone.contains(id),
-          onSave: { name, birthDate, photo in
-            try await store.update(id, name: name, birthDate: birthDate, newPhoto: photo)
-            self.cover = nil
-          },
-          onCancel: { self.cover = nil },
-          onDelete: {
-            self.cover = nil
-            do {
-              try store.delete(id)
-            } catch {
-              Self.logger.error("Delete failed: \(String(describing: error), privacy: .public)")
-            }
-          })
-      }
+      childCover(.edit(id), store: store)
     case .sleep(let mode):
       if let child = store.children.first(where: { $0.id == mode.childID }) {
         SleepFormView(
@@ -214,42 +188,65 @@ struct RootView: View {
     }
   }
 
-  /// "Add a sleep from earlier" while the child is awake, "Woke earlier? Set the time" while a sleep runs.
-  private func openSleepLink(_ childID: Child.ID, store: FamilyStore, now: Date) {
-    if let running = store.sleeps(of: childID).first(where: \.isRunning) {
-      cover = .sleep(.wokeEarlier(running))
-    } else {
-      cover = .sleep(.new(SleepStartValues.today(now: now, in: calendar.timeZone), childID: childID))
+  /// "+" adds a child, a touch and hold on an avatar edits one. An added child shows on the home screen.
+  private func childCover(_ kind: ChildCover.Kind, store: FamilyStore) -> some View {
+    ChildCover(store: store, kind: kind, today: today, calendar: calendar) { outcome in
+      if case .added(let id) = outcome { model.select(id) }
+      cover = nil
     }
   }
 
-  /// The status line opens the running sleep, or else the child's last sleep. With no sleeps it does nothing.
-  private func statusLineAction(_ childID: Child.ID, store: FamilyStore) -> (() -> Void)? {
-    guard let last = store.sleeps(of: childID).first(where: \.isRunning) ?? store.sleeps(of: childID).first else {
-      return nil
+  /// A tap on the home screen.
+  private func handle(_ action: HomeAction, selected: Child.ID?, store: FamilyStore, now: Date) {
+    switch action {
+    case .select(let id): model.select(id)
+    case .add: cover = .addAnother
+    case .edit(let id): cover = .edit(id)
+    case .tab(let tab): model.tab = tab
+    case .settings: cover = .settings
+    case .sleep, .wake, .sleepLink, .statusLine:
+      if let selected { handleSleep(action, childID: selected, store: store, now: now) }
     }
-    return { cover = .sleep(last.isRunning ? .runningStart(last) : .edit(last)) }
+  }
+
+  /// A tap on the main button, the link below it, or the status line, for the selected child.
+  private func handleSleep(_ action: HomeAction, childID: Child.ID, store: FamilyStore, now: Date) {
+    let childSleeps = store.sleeps(of: childID)
+    let name = store.children.first { $0.id == childID }?.name ?? ""
+    switch action {
+    case .sleep: startSleep(childID, name: name, store: store)
+    case .wake: endSleep(childID, name: name, store: store)
+    case .sleepLink:
+      cover = .sleep(.sleepLink(childID: childID, childSleeps: childSleeps, now: now, in: calendar.timeZone))
+    case .statusLine:
+      // The status line opens the running sleep, or else the child's last sleep. With no sleeps it does nothing.
+      if let mode = SleepFormMode.statusLine(childSleeps: childSleeps) { cover = .sleep(mode) }
+    case .select, .add, .edit, .tab, .settings: break
+    }
   }
 
   /// "Sleep time" or "Nap time": starts a running sleep now, a night or a nap by the time of day, and requests its sleep timer.
   /// The first time, it also shows the iPhone's notification prompt for the nudges.
-  private func startSleep(_ childID: Child.ID, store: FamilyStore) {
+  /// On failure, the alert says that the child is still awake.
+  private func startSleep(_ childID: Child.ID, name: String, store: FamilyStore) {
     let now = fixedNow ?? Date()
     do {
       try store.startSleep(childID: childID, at: now, kind: SleepKind.guess(start: now, in: calendar.timeZone))
       model.sleepTimers?.requestTimer(for: childID)
       model.nudges?.requestPermission()
     } catch {
-      Self.logger.error("Sleep time failed: \(String(describing: error), privacy: .public)")
+      Self.logger.failure("Sleep time failed", error: error)
+      failure = .startSleep(name: name)
     }
   }
 
-  /// "Wake up": ends the running sleep now.
-  private func endSleep(_ childID: Child.ID, store: FamilyStore) {
+  /// "Wake up": ends the running sleep now. On failure, the alert says that the child is still sleeping.
+  private func endSleep(_ childID: Child.ID, name: String, store: FamilyStore) {
     do {
       try store.endSleep(childID: childID, at: fixedNow ?? Date())
     } catch {
-      Self.logger.error("Wake up failed: \(String(describing: error), privacy: .public)")
+      Self.logger.failure("Wake up failed", error: error)
+      failure = .wakeUp(name: name)
     }
   }
 
@@ -269,8 +266,10 @@ struct RootView: View {
         do {
           try await store.acceptShare(metadata)
           model.pendingJoin = true
+        } catch is CancellationError {
+          model.pendingJoin = false
         } catch {
-          Self.logger.error("Joining the family failed: \(String(describing: error), privacy: .public)")
+          Self.logger.failure("Joining the family failed", error: error)
           model.pendingJoin = false
           inviteAlert = .failedJoin
         }

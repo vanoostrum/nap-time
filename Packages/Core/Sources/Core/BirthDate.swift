@@ -163,6 +163,11 @@ public enum BirthDateLimits {
     let adding = forAdding(today: today)
     return min(saved, adding.lowerBound)...adding.upperBound
   }
+
+  /// The date the wheel opens on: the chosen birthdate, or today, kept inside `limits`.
+  public static func wheelStart(chosen: BirthDate?, today: BirthDate, limits: ClosedRange<BirthDate>) -> BirthDate {
+    min(max(chosen ?? today, limits.lowerBound), limits.upperBound)
+  }
 }
 
 /// The hint under the birthdate: the age and the recommended range.

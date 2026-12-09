@@ -31,6 +31,9 @@ extension SleepDay {
     sleeps.reduce(0) { $0 + max(0, ($1.end ?? now).timeIntervalSince($1.start)) }
   }
 
+  /// "Mon".
+  public var shortDayName: String { String(name.weekdayName.prefix(3)) }
+
   /// "Monday 2 Nov".
   var longTitle: String { "\(name.weekdayName) \(name.day) \(name.shortMonth)" }
 }
@@ -49,9 +52,6 @@ public struct TimelineSegment: Hashable, Sendable {
 public struct TimelineRow: Sendable {
   public let sleepDay: SleepDay
   public let segments: [TimelineSegment]
-
-  /// "Mon".
-  public var dayName: String { String(sleepDay.name.weekdayName.prefix(3)) }
 
   /// "Monday 2 Nov details".
   public var accessibilityLabel: String { "\(sleepDay.longTitle) details" }
@@ -110,8 +110,10 @@ public struct DaySheet: Sendable {
     public let sleep: Sleep
     /// "Night" or "Nap".
     public let kindName: String
-    /// "20:54 → 06:12", or "19:42 → now" for a running sleep.
-    public let times: String
+    /// "20:54".
+    public let startTime: String
+    /// "06:12", or "now" for a running sleep.
+    public let endTime: String
     /// "9 h 18 m", or "54 m".
     public let duration: String
     /// "Edit night" or "Edit nap".
@@ -135,7 +137,7 @@ public struct DaySheet: Sendable {
       let end = sleep.end.map { ClockTime.text($0, in: timeZone) } ?? "now"
       let kind = sleep.kind == .night ? "Night" : "Nap"
       return Item(
-        sleep: sleep, kindName: kind, times: "\(start) → \(end)",
+        sleep: sleep, kindName: kind, startTime: start, endTime: end,
         duration: SleepDuration.text((sleep.end ?? now).timeIntervalSince(sleep.start)),
         editLabel: "Edit \(sleep.kind.rawValue)")
     }

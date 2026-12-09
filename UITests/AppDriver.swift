@@ -5,12 +5,13 @@ import XCTest
 struct AppDriver {
   let app = XCUIApplication()
 
-  /// Starts the app with `--test-mode --seed <seed>`, and `--now <now>` when given,
-  /// else the default test time.
+  /// Starts the app with `--test-mode --seed <seed>`, and `--now <now>` when given, else the default test time.
+  /// Appends `--fail-writes` when `failsWrites` is true.
   @discardableResult
-  static func launch(seed: String, now: String? = nil) -> AppDriver {
+  static func launch(seed: String, now: String? = nil, failsWrites: Bool = false) -> AppDriver {
     let driver = AppDriver()
-    driver.app.launchArguments = ["--test-mode", "--seed", seed] + (now.map { ["--now", $0] } ?? [])
+    driver.app.launchArguments =
+      ["--test-mode", "--seed", seed] + (now.map { ["--now", $0] } ?? []) + (failsWrites ? ["--fail-writes"] : [])
     driver.app.launch()
     return driver
   }
@@ -253,6 +254,18 @@ struct AppDriver {
   /// Waits for an alert with this title, and fails the test when it does not show.
   func waitForAlert(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
     waitFor(app.alerts[title], file: file, line: line)
+  }
+
+  /// Checks that the one alert on screen has this title, this message, and one button "OK", then taps OK and waits
+  /// until the alert has closed.
+  func closeAlert(_ title: String, message: String, file: StaticString = #filePath, line: UInt = #line) {
+    waitForAlert(title, file: file, line: line)
+    let alert = app.alerts[title]
+    XCTAssertEqual(app.alerts.count, 1, "More than one alert", file: file, line: line)
+    XCTAssertTrue(alert.staticTexts[message].exists, "Not found: \(message)", file: file, line: line)
+    XCTAssertEqual(alert.buttons.count, 1, file: file, line: line)
+    alert.buttons["OK"].tap()
+    XCTAssertTrue(alert.disappears(within: 10), "The alert is still open", file: file, line: line)
   }
 
   func attachScreenshot(_ entryPoint: String, to testCase: XCTestCase) {

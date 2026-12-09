@@ -17,12 +17,15 @@ final class NudgeScheduler: NSObject {
   var store: FamilyStore?
   private var isPlanQueued = false
   private var lastPlan: Task<Void, Never>?
+  /// The tap on a nudge: `onOpen` shows the home screen on the nudge's child.
+  private let onOpen: (Child.ID) -> Void
 
   private nonisolated static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "Nudges")
   private nonisolated static let childIDKey = "childID"
 
-  init(mode: AppMode) {
+  init(mode: AppMode, onOpen: @escaping (Child.ID) -> Void) {
     isEnabled = mode.areNotificationsEnabled
+    self.onOpen = onOpen
     super.init()
     // Before launch finishes, so the tap that launched the app reaches the delegate.
     if isEnabled {
@@ -55,19 +58,15 @@ final class NudgeScheduler: NSObject {
     }
   }
 
-  /// The tap on a nudge: the home screen on the nudge's child.
-  private func open(childID: Child.ID) {
-    AppModel.shared.select(childID)
-    AppModel.shared.tab = .today
-  }
-
   // UserNotifications types are not Sendable, so these use them off the main actor and return Sendable values.
 
   private nonisolated static func requestAuthorization() async -> Bool {
     do {
       return try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+    } catch is CancellationError {
+      return false
     } catch {
-      logger.error("The notification prompt failed: \(String(describing: error), privacy: .public)")
+      logger.failure("The notification prompt failed", error: error)
       return false
     }
   }
@@ -83,8 +82,10 @@ final class NudgeScheduler: NSObject {
     for nudge in sync.nudgesToAdd {
       do {
         try await center.add(request(for: nudge))
+      } catch is CancellationError {
+        return []
       } catch {
-        logger.error("A nudge was not added: \(String(describing: error), privacy: .public)")
+        logger.failure("A nudge was not added", error: error)
       }
     }
     return await center.pendingNotificationRequests().map(\.identifier).sorted()
@@ -117,6 +118,6 @@ extension NudgeScheduler: UNUserNotificationCenterDelegate {
   ) async {
     let userInfo = response.notification.request.content.userInfo
     guard let text = userInfo[Self.childIDKey] as? String, let childID = UUID(uuidString: text) else { return }
-    await open(childID: childID)
+    await MainActor.run { onOpen(childID) }
   }
 }
