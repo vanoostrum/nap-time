@@ -55,7 +55,7 @@ import UniformTypeIdentifiers
   // MARK: Children
 
   @Test @MainActor func addUpdateAndDeleteKeepTheOrderTheyWereAddedIn() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let photo = try image(width: 1024, height: 768, type: .png)
 
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
@@ -94,7 +94,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func aPhotoOf1024PixelsOrSmallerKeepsItsBytes() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let photo = try image(width: 1024, height: 768, type: .png)
 
     let child = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: photo)
@@ -104,7 +104,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func aLargerPhotoIsScaledTo1024PixelsAsJPEG() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let photo = try image(width: 8000, height: 6000, type: .png)
 
     try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: photo)
@@ -117,7 +117,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func updateWithANewPhotoScalesItToo() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let child = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
 
     try await store.update(
@@ -129,7 +129,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func updateKeepsABirthdateOlderThanSevenYears() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let birthDate = day(2019, 6, 20)  // 7 years and 1 day before 21 June 2026
     let child = try await store.add(name: "Mila", birthDate: birthDate, photo: nil)
 
@@ -140,7 +140,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func dataThatIsNotAnImageIsRefused() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     await #expect(throws: FamilyStoreError.unreadablePhoto) {
       try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: Data("not an image".utf8))
     }
@@ -150,7 +150,7 @@ import UniformTypeIdentifiers
   // MARK: Sleeps
 
   @Test @MainActor func startThenEndKeepsTheSleepWithAllItsFields() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     let start = date("2026-06-20T19:45:00+02:00")
     let end = date("2026-06-21T06:55:00+02:00")
@@ -172,7 +172,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func sleepsAreListedNewestFirst() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     try store.startSleep(childID: mila.id, at: date("2026-06-20T19:45:00+02:00"), kind: .night)
     try store.endSleep(childID: mila.id, at: date("2026-06-21T06:55:00+02:00"))
@@ -183,7 +183,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func anEnd25HoursAfterTheStartKeepsTheSleep() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     let start = date("2026-06-20T19:45:00+02:00")
 
@@ -194,7 +194,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func aSecondStartWhileASleepRunsAddsNoSleep() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     let start = date("2026-06-21T13:05:00+02:00")
 
@@ -205,7 +205,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func anEndUnderOneMinuteDeletesTheSleep() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     let start = date("2026-06-21T10:00:00+02:00")
 
@@ -219,7 +219,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func anEndWithNoRunningSleepDoesNothing() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
 
     try store.endSleep(childID: mila.id, at: date("2026-06-21T10:00:00+02:00"))
@@ -232,7 +232,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func twoChildrenEachHaveTheirOwnRunningSleep() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     let noah = try await store.add(name: "Noah", birthDate: day(2022, 2, 10), photo: nil)
 
@@ -247,7 +247,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func deletingAChildDeletesItsSleeps() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     let noah = try await store.add(name: "Noah", birthDate: day(2022, 2, 10), photo: nil)
     try store.startSleep(childID: mila.id, at: date("2026-06-20T19:45:00+02:00"), kind: .night)
@@ -264,7 +264,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func startForAChildThatIsNotThereThrows() async throws {
-    let store = try await inMemoryStore()
+    let store = try await load()
     #expect(throws: FamilyStoreError.childNotFound) {
       try store.startSleep(childID: UUID(), at: date("2026-06-21T10:00:00+02:00"), kind: .nap)
     }
@@ -273,7 +273,7 @@ import UniformTypeIdentifiers
   // MARK: Edit sleeps
 
   @Test @MainActor func saveSleepAddsANewSleep() async throws {
-    let store = try await inMemoryStore(now: date("2026-06-21T10:00:00+02:00"))
+    let store = try await load(now: "2026-06-21T10:00:00+02:00")
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     let nap = Sleep(
       id: UUID(), childID: mila.id, start: date("2026-06-21T09:00:00+02:00"), end: date("2026-06-21T10:00:00+02:00"),
@@ -285,7 +285,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func saveSleepReplacesTheSleepWithTheSameID() async throws {
-    let store = try await inMemoryStore(now: date("2026-06-21T10:00:00+02:00"))
+    let store = try await load(now: "2026-06-21T10:00:00+02:00")
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     try store.startSleep(childID: mila.id, at: date("2026-06-20T19:45:00+02:00"), kind: .night)
     try store.endSleep(childID: mila.id, at: date("2026-06-21T06:55:00+02:00"))
@@ -300,7 +300,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func saveSleepThrowsAndSavesNothingForARefusedSleep() async throws {
-    let store = try await inMemoryStore(now: date("2026-06-21T07:30:00+02:00"))
+    let store = try await load(now: "2026-06-21T07:30:00+02:00")
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     try store.startSleep(childID: mila.id, at: date("2026-06-20T19:45:00+02:00"), kind: .night)
     try store.endSleep(childID: mila.id, at: date("2026-06-21T06:55:00+02:00"))
@@ -321,7 +321,7 @@ import UniformTypeIdentifiers
 
   /// Review focus 2: "Woke earlier?" with a wake-up before the start leaves the sleep running.
   @Test @MainActor func aRunningSleepSavedWithAnEndBeforeItsStartKeepsRunning() async throws {
-    let store = try await inMemoryStore(now: date("2026-06-21T21:56:00+02:00"))
+    let store = try await load(now: "2026-06-21T21:56:00+02:00")
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     try store.startSleep(childID: mila.id, at: date("2026-06-21T19:42:00+02:00"), kind: .night)
     let running = try #require(store.sleeps(of: mila.id).first)
@@ -335,7 +335,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func aRunningSleepSavedWithAnEarlierStartKeepsRunning() async throws {
-    let store = try await inMemoryStore(now: date("2026-06-21T21:56:00+02:00"))
+    let store = try await load(now: "2026-06-21T21:56:00+02:00")
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     try store.startSleep(childID: mila.id, at: date("2026-06-21T19:42:00+02:00"), kind: .night)
     var running = try #require(store.sleeps(of: mila.id).first)
@@ -350,7 +350,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func aRunningSleepSavedWithAnEndKeepsTheNewStartAndKind() async throws {
-    let store = try await inMemoryStore(now: date("2026-06-21T21:56:00+02:00"))
+    let store = try await load(now: "2026-06-21T21:56:00+02:00")
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     try store.startSleep(childID: mila.id, at: date("2026-06-21T19:42:00+02:00"), kind: .night)
     var woke = try #require(store.sleeps(of: mila.id).first)
@@ -364,7 +364,7 @@ import UniformTypeIdentifiers
   }
 
   @Test @MainActor func deleteSleepDeletesItAndAnUnknownIDDoesNothing() async throws {
-    let store = try await inMemoryStore(now: date("2026-06-21T10:00:00+02:00"))
+    let store = try await load(now: "2026-06-21T10:00:00+02:00")
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
     try store.startSleep(childID: mila.id, at: date("2026-06-20T19:45:00+02:00"), kind: .night)
     try store.endSleep(childID: mila.id, at: date("2026-06-21T06:55:00+02:00"))
@@ -385,42 +385,42 @@ import UniformTypeIdentifiers
 
   /// Criterion 25 of CRAFT-51: each save of a sleep or a child calls `onSave` once.
   @Test @MainActor func eachSaveOfASleepOrAChildCallsOnSaveOnce() async throws {
-    let store = try await inMemoryStore(now: date("2026-06-21T21:56:00+02:00"))
+    let store = try await load(now: "2026-06-21T21:56:00+02:00")
     var calls = 0
     store.onSave = { calls += 1 }
 
     let mila = try await store.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
-    await store.processStoreChange()
+    await store.refresh()
     #expect(calls == 1, "add")
 
     try await store.update(mila.id, name: "Mila", birthDate: day(2025, 3, 13), newPhoto: nil)
-    await store.processStoreChange()
+    await store.refresh()
     #expect(calls == 2, "update")
 
     try store.startSleep(childID: mila.id, at: date("2026-06-21T19:42:00+02:00"), kind: .night)
-    await store.processStoreChange()
+    await store.refresh()
     #expect(calls == 3, "startSleep")
 
     try store.startSleep(childID: mila.id, at: date("2026-06-21T19:45:00+02:00"), kind: .night)
-    await store.processStoreChange()
+    await store.refresh()
     #expect(calls == 3, "a second startSleep saves nothing")
 
     try store.endSleep(childID: mila.id, at: date("2026-06-21T21:00:00+02:00"))
-    await store.processStoreChange()
+    await store.refresh()
     #expect(calls == 4, "endSleep")
 
     var sleep = try #require(store.sleeps(of: mila.id).first)
     sleep.start = date("2026-06-21T19:30:00+02:00")
     try store.saveSleep(sleep)
-    await store.processStoreChange()
+    await store.refresh()
     #expect(calls == 5, "saveSleep")
 
     try store.deleteSleep(id: sleep.id)
-    await store.processStoreChange()
+    await store.refresh()
     #expect(calls == 6, "deleteSleep")
 
     try store.delete(mila.id)
-    await store.processStoreChange()
+    await store.refresh()
     #expect(calls == 7, "delete")
   }
 
@@ -429,7 +429,7 @@ import UniformTypeIdentifiers
     let store = try await load(.family, now: "2026-06-22T07:30:00+02:00")
     var calls = 0
     store.onSave = { calls += 1 }
-    let mila = try #require(store.children.first { $0.name == "Mila" })
+    let mila = try store.child(named: "Mila")
     try store.insertAsIfSynced(
       Sleep(
         id: UUID(), childID: mila.id, start: date("2026-06-21T13:00:00+02:00"),
@@ -439,8 +439,8 @@ import UniformTypeIdentifiers
         id: UUID(), childID: mila.id, start: date("2026-06-21T13:30:00+02:00"),
         end: date("2026-06-21T15:00:00+02:00"), kind: .nap))
 
-    await store.processStoreChange()
-    await store.processStoreChange()
+    await store.refresh()
+    await store.refresh()
 
     let naps = store.sleeps(of: mila.id).filter { $0.kind == .nap }
     #expect(naps.map(\.start) == [date("2026-06-21T13:00:00+02:00")])
@@ -453,7 +453,7 @@ import UniformTypeIdentifiers
     let store = try await load(.family, now: "2026-06-22T07:30:00+02:00")
     var calls = 0
     store.onSave = { calls += 1 }
-    let mila = try #require(store.children.first { $0.name == "Mila" })
+    let mila = try store.child(named: "Mila")
     let nap = Sleep(
       id: UUID(), childID: mila.id, start: date("2026-06-21T13:00:00+02:00"), end: date("2026-06-21T14:00:00+02:00"),
       kind: .nap)
@@ -471,7 +471,7 @@ import UniformTypeIdentifiers
     let store = try await load(.family, now: "2026-06-22T07:30:00+02:00")
     var calls = 0
     store.onSave = { calls += 1 }
-    let mila = try #require(store.children.first { $0.name == "Mila" })
+    let mila = try store.child(named: "Mila")
     for (start, end) in [("13:00", "14:00"), ("13:30", "15:00")] {
       try store.insertAsIfSynced(
         Sleep(
@@ -480,7 +480,7 @@ import UniformTypeIdentifiers
     }
 
     await store.processRemoteChange()
-    await store.processStoreChange()
+    await store.refresh()
 
     let naps = store.sleeps(of: mila.id).filter { $0.kind == .nap }
     #expect(naps.map(\.start) == [date("2026-06-21T13:00:00+02:00")])
@@ -496,14 +496,13 @@ import UniformTypeIdentifiers
     seam.share(everythingIn: store)
     var calls = 0
     store.onSave = { calls += 1 }
-    let mila = try #require(store.children.first { $0.name == "Mila" })
+    let mila = try store.child(named: "Mila")
 
     try store.startSleep(childID: mila.id, at: date("2026-06-21T09:00:00+02:00"), kind: .nap)
     #expect(calls == 1, "the placement save")
-    let running = store.sleeps(of: mila.id).first { $0.isRunning }
-    let sleep = try #require(running)
+    let sleep = try #require(store.runningSleep(of: mila))
 
-    await store.processStoreChange()
+    await store.refresh()
 
     #expect(seam.attempts == 2, "The first move failed, the second moved the sleep")
     #expect(seam.moved == [sleep.id])
@@ -517,8 +516,8 @@ import UniformTypeIdentifiers
     let store = try await load(.napping, now: "2026-06-21T14:00:00+02:00", failsWrites: true)
     var calls = 0
     store.onSave = { calls += 1 }
-    let mila = try #require(store.children.first { $0.name == "Mila" })
-    let noah = try #require(store.children.first { $0.name == "Noah" })
+    let mila = try store.child(named: "Mila")
+    let noah = try store.child(named: "Noah")
     let lastNight = try #require(store.sleeps(of: mila.id).first { $0.kind == .night })
     let newNap = Sleep(
       id: UUID(), childID: noah.id, start: date("2026-06-21T08:00:00+02:00"), end: date("2026-06-21T09:00:00+02:00"),
@@ -537,7 +536,7 @@ import UniformTypeIdentifiers
 
     for (name, write) in writes {
       await #expect(throws: FamilyStoreError.writeFailedInTestMode, "\(name)") { try await write() }
-      await store.processStoreChange()
+      await store.refresh()
 
       #expect(store.children == children, "\(name)")
       #expect(store.sleeps == sleeps, "\(name)")
@@ -549,8 +548,8 @@ import UniformTypeIdentifiers
   /// A writer with nothing to save does not throw.
   @Test @MainActor func withFailWritesAWriteWithNoChangeDoesNotThrow() async throws {
     let store = try await load(.napping, now: "2026-06-21T14:00:00+02:00", failsWrites: true)
-    let mila = try #require(store.children.first { $0.name == "Mila" })
-    let noah = try #require(store.children.first { $0.name == "Noah" })
+    let mila = try store.child(named: "Mila")
+    let noah = try store.child(named: "Noah")
 
     try store.startSleep(childID: mila.id, at: date("2026-06-21T14:00:00+02:00"), kind: .nap)
     try store.endSleep(childID: noah.id, at: date("2026-06-21T14:00:00+02:00"))
@@ -558,31 +557,6 @@ import UniformTypeIdentifiers
   }
 
   // MARK: Helpers
-
-  private func date(_ iso: String) -> Date {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime]
-    return formatter.date(from: iso)!
-  }
-
-  @MainActor private func inMemoryStore(now: Date? = nil) async throws -> FamilyStore {
-    let standard = TestEnvironment.standard
-    return try await FamilyStore.load(.test(TestEnvironment(now: now ?? standard.now, timeZone: standard.timeZone)))
-  }
-
-  private func day(_ year: Int, _ month: Int, _ day: Int) -> BirthDate {
-    BirthDate(year: year, month: month, day: day)!
-  }
-
-  @MainActor private func load(
-    _ seed: Seed, now: String? = nil, failsWrites: Bool = false, shareMoving: (any ShareMoving)? = nil
-  ) async throws -> FamilyStore {
-    let standard = TestEnvironment.standard
-    let environment = TestEnvironment(
-      now: now.map(date) ?? standard.now, timeZone: standard.timeZone, seed: seed, failsWrites: failsWrites)
-    return try await FamilyStore.load(
-      .test(environment), appGroupContainerURL: nil, seedPhoto: { _ in nil }, shareMoving: shareMoving)
-  }
 
   /// A generated image with two colours, encoded as `type`.
   private func image(width: Int, height: Int, type: UTType) throws -> Data {
