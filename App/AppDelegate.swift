@@ -1,7 +1,6 @@
 import AppIntents
 import CloudKit
 import Core
-import CoreData
 import NapTimeStore
 import OSLog
 import Observation
@@ -132,16 +131,14 @@ final class AppModel {
   }
 
   #if DEBUG
-    /// Fills the development CloudKit schema from the model, once, off the main actor (ADR 0011).
-    /// One call covers the private and the shared store: record types belong to the container.
-    /// Then it adds the record type `cloudkit.share`, which the model call does not add (CRAFT-81).
+    /// Fills the development CloudKit schema from the model, once: the store runs the call off the main actor
+    /// (ADR 0011). Then it adds the record type `cloudkit.share`, which the model call does not add (CRAFT-81).
     /// A Release build has no code for it. Theo reads the result in the Xcode console.
     private func fillCloudKitSchema(of store: FamilyStore) {
-      nonisolated(unsafe) let container = store.container
-      Task.detached(priority: .utility) {
+      Task(priority: .utility) {
         Self.logger.info("Initializing the CloudKit schema")
         do {
-          try container.initializeCloudKitSchema(options: [])
+          try await store.initializeCloudKitSchema()
         } catch {
           Self.logger.error(
             "The CloudKit schema did not initialize: \(String(describing: error), privacy: .public)")
@@ -187,7 +184,7 @@ final class AppModel {
     nudges?.plan()
   }
 
-  /// In the normal mode: when the app becomes active, and on a remote change after one refresh of the store.
+  /// In the normal mode: when the app becomes active. After a remote change, the store calls `onSave`.
   /// Test mode has no timers and no nudges, so it observes nothing.
   private func observe(_ store: FamilyStore) {
     guard mode == .normal else { return }
@@ -197,19 +194,5 @@ final class AppModel {
         [weak self] _ in
         MainActor.assumeIsolated { self?.storeChanged() }
       })
-    observers.append(
-      center.addObserver(
-        forName: .NSPersistentStoreRemoteChange, object: store.container.persistentStoreCoordinator, queue: .main
-      ) { [weak self] _ in
-        MainActor.assumeIsolated { self?.remoteChange(store) }
-      })
-  }
-
-  /// The store reloads its data only later, in a task. So refresh it first.
-  private func remoteChange(_ store: FamilyStore) {
-    Task {
-      await store.refresh()
-      storeChanged()
-    }
   }
 }

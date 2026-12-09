@@ -50,12 +50,24 @@ extension CloudSharing: @preconcurrency UICloudSharingControllerDelegate {
 
   func cloudSharingControllerDidSaveShare(_ csc: UICloudSharingController) {
     guard let store, let share = csc.share else { return refresh() }
-    Task { await store.persistUpdatedShare(share) }
+    Task {
+      do {
+        try await store.persistUpdatedShare(share)
+      } catch {
+        Self.logger.failure("Saving the share failed", error: error)
+      }
+    }
   }
 
   func cloudSharingControllerDidStopSharing(_ csc: UICloudSharingController) {
     guard let store else { return }
-    Task { await store.didStopSharing() }
+    Task {
+      do {
+        try await store.didStopSharing()
+      } catch {
+        Self.logger.failure("Leaving the family failed", error: error)
+      }
+    }
   }
 }
 

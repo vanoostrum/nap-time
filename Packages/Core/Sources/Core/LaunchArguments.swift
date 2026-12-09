@@ -22,15 +22,17 @@ public struct LaunchArgumentError: Error, Equatable, CustomStringConvertible {
 /// - `--test-mode` starts test mode.
 /// - `--now <ISO 8601 date with a UTC offset>` replaces the fixed clock in test mode.
 /// - `--seed <name>` picks the data that test mode starts with. The names are the raw values of `Seed`. The default is `none`.
+/// - `--fail-writes` makes each write of the family store throw after the seed has loaded.
 ///
 /// - `--init-cloudkit-schema` makes a Debug build fill the development CloudKit schema once (ADR 0011).
 ///   It does not change the `AppMode`, and test mode ignores it.
 ///
-/// Without `--test-mode`, `--now` and `--seed` are ignored and not checked. Unknown arguments are ignored.
+/// Without `--test-mode`, `--now`, `--seed`, and `--fail-writes` are ignored and not checked. Unknown arguments are ignored.
 public enum LaunchArguments {
   public static let testMode = "--test-mode"
   public static let now = "--now"
   public static let seed = "--seed"
+  public static let failWrites = "--fail-writes"
   public static let initCloudKitSchema = "--init-cloudkit-schema"
 
   /// `true` when the arguments hold `--init-cloudkit-schema` and not `--test-mode`.
@@ -50,6 +52,7 @@ public enum LaunchArguments {
       guard let value = Seed(rawValue: raw) else { throw LaunchArgumentError(argument: seed, value: raw) }
       environment.seed = value
     }
+    environment.failsWrites = arguments.contains(failWrites)
     return .test(environment)
   }
 
