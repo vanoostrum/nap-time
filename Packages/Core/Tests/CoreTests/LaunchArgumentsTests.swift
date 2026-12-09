@@ -163,6 +163,27 @@ import Testing
     #expect(Seed.longName.selectedIndex == 0)
   }
 
+  @Test func failWritesIsOnOnlyWithTheFlagInTestMode() throws {
+    #expect(LaunchArguments.failWrites == "--fail-writes")
+    for arguments in [["--test-mode", "--fail-writes"], ["--fail-writes", "--test-mode"]] {
+      guard case .test(let environment) = try LaunchArguments.parse([executable] + arguments) else {
+        Issue.record("\(arguments) is not test mode")
+        continue
+      }
+      #expect(environment.failsWrites, "\(arguments)")
+    }
+    guard case .test(let plain) = try LaunchArguments.parse([executable, "--test-mode"]) else {
+      Issue.record("--test-mode is not test mode")
+      return
+    }
+    #expect(!plain.failsWrites)
+    #expect(!TestEnvironment.standard.failsWrites)
+  }
+
+  @Test func failWritesWithoutTestModeIsIgnored() throws {
+    #expect(try LaunchArguments.parse([executable, "--fail-writes"]) == .normal)
+  }
+
   @Test func seedWithoutTestModeIsIgnored() throws {
     #expect(try LaunchArguments.parse([executable, "--seed", "nonsense"]) == .normal)
   }

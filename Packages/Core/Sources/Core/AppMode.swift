@@ -22,16 +22,19 @@ public enum AppMode: Equatable, Sendable {
   public var areLiveActivitiesEnabled: Bool { !usesInMemoryStore }
 }
 
-/// The fixed clock, time zone, and seed of test mode.
+/// The fixed clock, time zone, and seed of test mode, and whether the writes of the family store fail.
 public struct TestEnvironment: Equatable, Sendable {
   public var now: Date
   public var timeZone: TimeZone
   public var seed: Seed
+  /// Each write of the family store throws after the seed has loaded (`--fail-writes`).
+  public var failsWrites: Bool
 
-  public init(now: Date, timeZone: TimeZone, seed: Seed = .none) {
+  public init(now: Date, timeZone: TimeZone, seed: Seed = .none, failsWrites: Bool = false) {
     self.now = now
     self.timeZone = timeZone
     self.seed = seed
+    self.failsWrites = failsWrites
   }
 
   /// 2026-06-21T10:00:00+02:00, in Amsterdam, with no children.
