@@ -17,12 +17,15 @@ final class NudgeScheduler: NSObject {
   var store: FamilyStore?
   private var isPlanQueued = false
   private var lastPlan: Task<Void, Never>?
+  /// The tap on a nudge: `onOpen` shows the home screen on the nudge's child.
+  private let onOpen: (Child.ID) -> Void
 
   private nonisolated static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "Nudges")
   private nonisolated static let childIDKey = "childID"
 
-  init(mode: AppMode) {
+  init(mode: AppMode, onOpen: @escaping (Child.ID) -> Void) {
     isEnabled = mode.areNotificationsEnabled
+    self.onOpen = onOpen
     super.init()
     // Before launch finishes, so the tap that launched the app reaches the delegate.
     if isEnabled {
@@ -53,12 +56,6 @@ final class NudgeScheduler: NSObject {
       let pending = await Self.apply(nudges)
       Self.logger.info("Pending nudges: \(pending.joined(separator: ", "), privacy: .public)")
     }
-  }
-
-  /// The tap on a nudge: the home screen on the nudge's child.
-  private func open(childID: Child.ID) {
-    AppModel.shared.select(childID)
-    AppModel.shared.tab = .today
   }
 
   // UserNotifications types are not Sendable, so these use them off the main actor and return Sendable values.
@@ -117,6 +114,6 @@ extension NudgeScheduler: UNUserNotificationCenterDelegate {
   ) async {
     let userInfo = response.notification.request.content.userInfo
     guard let text = userInfo[Self.childIDKey] as? String, let childID = UUID(uuidString: text) else { return }
-    await open(childID: childID)
+    await MainActor.run { onOpen(childID) }
   }
 }

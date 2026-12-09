@@ -56,9 +56,10 @@ struct RootView: View {
     }
   }
 
-  private var invites: OpenedInvites { .shared }
+  /// The invite that the partner opened.
+  @Environment(OpenedInvites.self) private var invites
   /// The owner of the store, the selected child, the tab, and the pending join, created at launch.
-  private var model: AppModel { .shared }
+  @Environment(AppModel.self) private var model
 
   private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "FamilyStore")
 
@@ -141,21 +142,9 @@ struct RootView: View {
               status: selected.map { ChildStatus(sleeps: store.sleeps(of: $0), now: now, in: calendar.timeZone) },
               // The same guess as startSleep, so the title says what a tap starts, and it changes at 06:00 and 18:00.
               startKind: SleepKind.guess(start: now, in: calendar.timeZone),
-              onSelect: { model.select($0) },
-              onAdd: { cover = .addAnother },
-              onEdit: { cover = .edit($0) },
-              onSleep: { if let selected { startSleep(selected, store: store) } },
-              onWake: { if let selected { endSleep(selected, store: store) } },
-              onSleepLink: {
-                if let selected {
-                  cover = .sleep(
-                    .sleepLink(
-                      childID: selected, childSleeps: store.sleeps(of: selected), now: now, in: calendar.timeZone))
-                }
-              },
-              onStatusLine: selected.flatMap { statusLineAction($0, store: store) },
-              onTab: { model.tab = $0 },
-              onSettings: { cover = .settings }
+              canOpenStatusLine: selected.flatMap { SleepFormMode.statusLine(childSleeps: store.sleeps(of: $0)) }
+                != nil,
+              onAction: { handle($0, selected: selected, store: store, now: now) }
             )
           }
         }
@@ -204,10 +193,32 @@ struct RootView: View {
     }
   }
 
-  /// The status line opens the running sleep, or else the child's last sleep. With no sleeps it does nothing.
-  private func statusLineAction(_ childID: Child.ID, store: FamilyStore) -> (() -> Void)? {
-    guard let mode = SleepFormMode.statusLine(childSleeps: store.sleeps(of: childID)) else { return nil }
-    return { cover = .sleep(mode) }
+  /// A tap on the home screen.
+  private func handle(_ action: HomeAction, selected: Child.ID?, store: FamilyStore, now: Date) {
+    switch action {
+    case .select(let id): model.select(id)
+    case .add: cover = .addAnother
+    case .edit(let id): cover = .edit(id)
+    case .tab(let tab): model.tab = tab
+    case .settings: cover = .settings
+    case .sleep, .wake, .sleepLink, .statusLine:
+      if let selected { handleSleep(action, childID: selected, store: store, now: now) }
+    }
+  }
+
+  /// A tap on the main button, the link below it, or the status line, for the selected child.
+  private func handleSleep(_ action: HomeAction, childID: Child.ID, store: FamilyStore, now: Date) {
+    let childSleeps = store.sleeps(of: childID)
+    switch action {
+    case .sleep: startSleep(childID, store: store)
+    case .wake: endSleep(childID, store: store)
+    case .sleepLink:
+      cover = .sleep(.sleepLink(childID: childID, childSleeps: childSleeps, now: now, in: calendar.timeZone))
+    case .statusLine:
+      // The status line opens the running sleep, or else the child's last sleep. With no sleeps it does nothing.
+      if let mode = SleepFormMode.statusLine(childSleeps: childSleeps) { cover = .sleep(mode) }
+    case .select, .add, .edit, .tab, .settings: break
+    }
   }
 
   /// "Sleep time" or "Nap time": starts a running sleep now, a night or a nap by the time of day, and requests its sleep timer.

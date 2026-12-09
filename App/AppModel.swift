@@ -5,14 +5,14 @@ import OSLog
 import Observation
 import UIKit
 
-/// The one owner of the family store, created at launch outside a view, so a background launch has the store too.
+/// The one owner of the family store. `NapTimeApp` creates it at launch, outside a view, so a background launch has the
+/// store too.
 ///
 /// It loads the store, holds the selected child and the tab, creates the sleep timer controller and the nudge
-/// scheduler, runs their triggers, and registers the store for `EndSleepIntent`. `RootView` reads it.
+/// scheduler, runs their triggers, and registers the store for `EndSleepIntent`. `NapTimeApp` creates it, and
+/// `RootView` reads it through the environment.
 @MainActor @Observable
 final class AppModel {
-  static let shared = AppModel()
-
   enum Phase {
     case loading
     case failed
@@ -30,7 +30,8 @@ final class AppModel {
   @ObservationIgnored private var load: Task<FamilyStore?, Never>?
   @ObservationIgnored private(set) var sleepTimers: SleepTimerController?
   @ObservationIgnored private(set) var nudges: NudgeScheduler?
-  @ObservationIgnored private var observers: [any NSObjectProtocol] = []
+  /// Runs the triggers when the app becomes active, in the normal mode.
+  @ObservationIgnored private var activations: Task<Void, Never>?
   /// `--init-cloudkit-schema` was given in normal mode. Only a Debug build acts on it.
   @ObservationIgnored private var initializesCloudKitSchema = false
 
@@ -43,8 +44,11 @@ final class AppModel {
     self.mode = mode
     self.initializesCloudKitSchema = initializesCloudKitSchema
     // Here, not after the load, so the tap on a nudge that launched the app reaches its delegate.
-    nudges = NudgeScheduler(mode: mode)
-    AppDependencyManager.shared.add(dependency: FamilyStoreAccess { await AppModel.shared.loadedStore() })
+    nudges = NudgeScheduler(mode: mode) { [weak self] childID in
+      self?.select(childID)
+      self?.tab = .today
+    }
+    AppDependencyManager.shared.add(dependency: FamilyStoreAccess { await self.loadedStore() })
     load = Task { await loadStore() }
   }
 
@@ -80,7 +84,7 @@ final class AppModel {
       // One closure for every save and every change of `sharing`: it reconciles the sleep timers and plans the nudges.
       store.onSave = { [weak self] in self?.storeChanged() }
       storeChanged()
-      observe(store)
+      observeActivations()
       phase = .ready(store)
       #if DEBUG
         if initializesCloudKitSchema, mode == .normal {
@@ -103,13 +107,12 @@ final class AppModel {
 
   /// In the normal mode: when the app becomes active. After a remote change, the store calls `onSave`.
   /// Test mode has no timers and no nudges, so it observes nothing.
-  private func observe(_ store: FamilyStore) {
+  private func observeActivations() {
     guard mode == .normal else { return }
-    let center = NotificationCenter.default
-    observers.append(
-      center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) {
-        [weak self] _ in
-        MainActor.assumeIsolated { self?.storeChanged() }
-      })
+    activations = Task { [weak self] in
+      for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
+        self?.storeChanged()
+      }
+    }
   }
 }

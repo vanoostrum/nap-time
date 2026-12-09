@@ -7,8 +7,6 @@ import UIKit
 /// manage sharing. It is system UI, so it is presented from UIKit over the screen on top.
 @MainActor
 final class CloudSharing: NSObject {
-  static let shared = CloudSharing()
-
   /// The store of the open sheet. The sheet is modal, so there is one at a time.
   private var store: FamilyStore?
   private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "CloudSharing")

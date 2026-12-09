@@ -7,6 +7,7 @@ struct NapTimeApp: App {
   /// Gives the scenes the scene delegate that receives opened invites.
   @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
   private let mode: AppMode
+  @State private var model: AppModel
 
   init() {
     let arguments = ProcessInfo.processInfo.arguments
@@ -22,13 +23,18 @@ struct NapTimeApp: App {
       UIView.setAnimationsEnabled(false)
     }
     // The store, the sleep timers, and "Awake" start here, outside a view, so a background launch has them too.
-    AppModel.shared.launch(mode, initializesCloudKitSchema: LaunchArguments.initializesCloudKitSchema(arguments))
+    // `RootView` gets the model through the environment.
+    let model = AppModel()
+    model.launch(mode, initializesCloudKitSchema: LaunchArguments.initializesCloudKitSchema(arguments))
+    _model = State(initialValue: model)
   }
 
   var body: some Scene {
     WindowGroup {
       let animationsEnabled = mode.areAnimationsEnabled
       RootView(mode: mode)
+        .environment(model)
+        .environment(OpenedInvites.shared)
         .transaction { transaction in
           if !animationsEnabled {
             transaction.disablesAnimations = true

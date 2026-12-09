@@ -16,6 +16,8 @@ struct SettingsView: View {
   @State private var cover: Cover?
   @State private var failedButton: SettingsShareButton?
   @State private var opensSharing = false
+  /// Shows the iCloud sharing sheet.
+  @State private var sharing = CloudSharing()
 
   private enum Cover: Identifiable {
     case add
@@ -214,7 +216,7 @@ struct SettingsView: View {
     Task {
       do {
         let share = try await store.share()
-        CloudSharing.shared.present(share, store: store)
+        sharing.present(share, store: store)
       } catch {
         Self.logger.error("Sharing failed: \(String(describing: error), privacy: .public)")
         failedButton = button
