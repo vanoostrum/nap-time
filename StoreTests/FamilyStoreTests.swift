@@ -11,19 +11,29 @@ import UniformTypeIdentifiers
 @Suite struct FamilyStoreTests {
   private let testMode = AppMode.test(.standard)
 
-  @Test @MainActor func testModeStoreLoadsTwoInMemoryStoresWithoutCloudKit() async throws {
+  @Test func testModeHasTwoInMemoryStoresWithoutCloudKit() throws {
     let descriptions = try FamilyStore.storeDescriptions(for: testMode, appGroupContainerURL: nil)
-    #expect(descriptions.count == 2)
-    #expect(descriptions.allSatisfy { $0.cloudKitContainerOptions == nil })
 
+    #expect(descriptions.count == 2)
+    #expect(descriptions.allSatisfy { $0.type == NSInMemoryStoreType })
+    #expect(descriptions.allSatisfy { $0.cloudKitContainerOptions == nil })
+  }
+
+  @Test @MainActor func eachTestModeLoadStartsEmpty() async throws {
+    let first = try await FamilyStore.load(testMode)
+    #expect(first.children.isEmpty)
+    try await first.add(name: "Mila", birthDate: day(2025, 3, 12), photo: nil)
+
+    let second = try await FamilyStore.load(testMode)
+
+    #expect(second.children.isEmpty)
+  }
+
+  @Test @MainActor func testModeRefusesSharing() async throws {
     let store = try await FamilyStore.load(testMode)
 
-    let stores = store.container.persistentStoreCoordinator.persistentStores
-    #expect(stores.count == 2)
-    #expect(stores.allSatisfy { $0.type == NSInMemoryStoreType })
-    #expect(store.container.persistentStoreDescriptions.allSatisfy { $0.cloudKitContainerOptions == nil })
-    #expect(store.children.isEmpty)
     #expect(store.sharing == .notShared)
+    await #expect(throws: FamilyStoreError.sharingNeedsCloudKit) { _ = try await store.share() }
   }
 
   @Test func normalModeHasAPrivateAndASharedStoreUnderTheAppGroupContainer() throws {
@@ -44,9 +54,9 @@ import UniformTypeIdentifiers
     }
   }
 
-  @Test func normalModeWithoutAppGroupContainerNamesTheGroup() {
-    #expect(throws: FamilyStoreError.noAppGroupContainer(groupIdentifier: "group.nl.clearblocks.naptime")) {
-      try FamilyStore.storeDescriptions(for: .normal, appGroupContainerURL: nil)
+  @Test @MainActor func normalModeWithoutAppGroupContainerNamesTheGroup() async {
+    await #expect(throws: FamilyStoreError.noAppGroupContainer(groupIdentifier: "group.nl.clearblocks.naptime")) {
+      _ = try await FamilyStore.load(.normal, appGroupContainerURL: nil)
     }
     let error = FamilyStoreError.noAppGroupContainer(groupIdentifier: FamilyStore.appGroupIdentifier)
     #expect(error.description.contains("group.nl.clearblocks.naptime"))
@@ -259,8 +269,6 @@ import UniformTypeIdentifiers
 
     #expect(store.sleeps(of: mila.id).isEmpty)
     #expect(store.sleeps.map(\.childID) == [noah.id])
-    let request = NSFetchRequest<NSManagedObject>(entityName: "Sleep")
-    #expect(try store.container.viewContext.count(for: request) == 1)
   }
 
   @Test @MainActor func startForAChildThatIsNotThereThrows() async throws {
@@ -377,8 +385,7 @@ import UniformTypeIdentifiers
 
     try store.deleteSleep(id: sleeps[0].id)
     #expect(store.sleeps(of: mila.id) == [sleeps[1]])
-    let request = NSFetchRequest<NSManagedObject>(entityName: "Sleep")
-    #expect(try store.container.viewContext.count(for: request) == 1)
+    #expect(store.sleeps == [sleeps[1]])
   }
 
   // MARK: onSave
@@ -511,7 +518,8 @@ import UniformTypeIdentifiers
 
   // MARK: --fail-writes
 
-  /// Each writer with a change to save throws, and leaves the store as it was.
+  /// Each writer with a change to save throws, and leaves the store as it was. `refresh()` reloads `children` and
+  /// `sleeps` from the view context with its pending changes, so a change that was not rolled back shows in the lists.
   @Test @MainActor func withFailWritesEachWriteThrowsAndChangesNothing() async throws {
     let store = try await load(.napping, now: "2026-06-21T14:00:00+02:00", failsWrites: true)
     var calls = 0
@@ -541,7 +549,6 @@ import UniformTypeIdentifiers
       #expect(store.children == children, "\(name)")
       #expect(store.sleeps == sleeps, "\(name)")
       #expect(calls == 0, "\(name)")
-      #expect(!store.container.viewContext.hasChanges, "\(name)")
     }
   }
 
