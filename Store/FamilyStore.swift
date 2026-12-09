@@ -5,47 +5,6 @@ import Foundation
 import OSLog
 import Observation
 
-/// The family store could not be set up, or could not take a change.
-public enum FamilyStoreError: Error, Equatable, CustomStringConvertible {
-  /// The app found no container for the App Group, for example in an unsigned build.
-  case noAppGroupContainer(groupIdentifier: String)
-  /// The Core Data model is missing from the `NapTimeStore` bundle.
-  case modelNotFound
-  /// The photo data is not an image that the store can read.
-  case unreadablePhoto
-  /// No child has this id.
-  case childNotFound
-  /// The Core save rule refuses the sleep for this reason.
-  case sleepRefused(SleepProblem)
-  /// A store of the container did not load.
-  case storeNotLoaded
-  /// Sharing needs CloudKit, which test mode does not use.
-  case sharingNeedsCloudKit
-  /// The family has no share, and this phone cannot make one.
-  case noShare
-
-  public var description: String {
-    switch self {
-    case .noAppGroupContainer(let groupIdentifier):
-      "No App Group container for \(groupIdentifier)"
-    case .modelNotFound:
-      "The NapTime Core Data model is missing from the NapTimeStore bundle"
-    case .unreadablePhoto:
-      "The photo is not an image that Nap Time can read"
-    case .childNotFound:
-      "The child is not in the family store"
-    case .sleepRefused(let problem):
-      "The sleep cannot be saved: \(problem)"
-    case .storeNotLoaded:
-      "A store of the family store did not load"
-    case .sharingNeedsCloudKit:
-      "Sharing needs iCloud, which test mode does not use"
-    case .noShare:
-      "The family has no share"
-    }
-  }
-}
-
 /// The family store: Core Data with `NSPersistentCloudKitContainer`, in the App Group container.
 ///
 /// It loads two stores (ADR 0005): the private store, and the shared store that holds the family of someone else
@@ -72,7 +31,7 @@ public final class FamilyStore {
   public private(set) var sleeps: [Sleep] = []
 
   /// How this phone shares the family. In test mode, the seed sets it.
-  public private(set) var sharing = FamilySharing.notShared
+  public internal(set) var sharing = FamilySharing.notShared
 
   /// The ids of the children in the private store while the phone is `joined`: they are only on this phone.
   /// On any other phone it is empty.
@@ -87,13 +46,13 @@ public final class FamilyStore {
   @ObservationIgnored public var onSave: (() -> Void)?
 
   public let container: NSPersistentCloudKitContainer
-  private let privateStore: NSPersistentStore
-  private let sharedStore: NSPersistentStore
-  private let mode: AppMode
+  let privateStore: NSPersistentStore
+  let sharedStore: NSPersistentStore
+  let mode: AppMode
 
   /// The app clock: the real time in the normal mode, `TestEnvironment.now` in test mode.
   @ObservationIgnored private let now: () -> Date
-  @ObservationIgnored private let shareMoving: any ShareMoving
+  @ObservationIgnored let shareMoving: any ShareMoving
   /// The latest run of `processStoreChange`. Each run waits for the run before it.
   @ObservationIgnored private var run: Task<Void, Never>?
   @ObservationIgnored private var observers: [any NSObjectProtocol] = []
@@ -304,78 +263,13 @@ public final class FamilyStore {
     return object.objectID.persistentStore == privateStore
   }
 
-  // MARK: Sharing
-
-  /// The family share: the share that this phone joined, the share that this phone owns, or a new share of every
-  /// child. On a phone that joined a family it never makes one. Test mode has no CloudKit, so it always throws.
-  public func share() async throws -> CKShare {
-    guard mode.isCloudKitEnabled else { throw FamilyStoreError.sharingNeedsCloudKit }
-    if let joined = try container.fetchShares(in: sharedStore).first { return joined }
-    if let owned = try container.fetchShares(in: privateStore).first { return owned }
-    guard !sharing.isJoined else { throw FamilyStoreError.noShare }
-    let objects = try fetchObjects(Key.entity, in: privateStore)
-    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-      container.share(objects, to: nil) { _, _, _, error in
-        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-      }
-    }
-    guard let made = try container.fetchShares(in: privateStore).first else { throw FamilyStoreError.noShare }
-    made[CKShare.SystemFieldKey.title] = Self.shareTitle
-    made.publicPermission = .none
-    return made
-  }
-
-  /// Joins the family of an opened invite: accepts the share into the shared store, then updates `sharing`.
-  public func acceptShare(_ metadata: CKShare.Metadata) async throws {
-    guard mode.isCloudKitEnabled else { throw FamilyStoreError.sharingNeedsCloudKit }
-    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-      container.acceptShareInvitations(from: [metadata], into: sharedStore) { _, error in
-        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-      }
-    }
-    await processStoreChange()
-    onSave?()
-  }
-
-  /// Saves a change that the iCloud sharing sheet made to the share, such as a new participant.
-  public func persistUpdatedShare(_ share: CKShare) async {
-    let store = sharing.isJoined ? sharedStore : privateStore
-    do {
-      try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-        container.persistUpdatedShare(share, in: store) { _, error in
-          if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-        }
-      }
-    } catch {
-      Self.logger.error("Saving the share failed: \(String(describing: error), privacy: .public)")
-    }
-    await processStoreChange()
-  }
-
-  /// After the iCloud sharing sheet stopped sharing. On a phone that joined a family, the partner left it: the
-  /// family's children and sleeps leave this phone. On the owner's phone, the children stay.
-  public func didStopSharing() async {
-    if sharing.isJoined, let share = try? container.fetchShares(in: sharedStore).first {
-      do {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-          container.purgeObjectsAndRecordsInZone(with: share.recordID.zoneID, in: sharedStore) { _, error in
-            if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-          }
-        }
-      } catch {
-        Self.logger.error("Leaving the family failed: \(String(describing: error), privacy: .public)")
-      }
-    }
-    await processStoreChange()
-  }
+  // MARK: Store changes
 
   /// Updates `sharing`, the merge of overlapping sleeps, and the moves into the share, as on a store change.
   /// The app calls it when the iCloud sharing sheet closes.
   public func refresh() async {
     await processStoreChange()
   }
-
-  // MARK: Store changes
 
   /// Runs the work of a store change and waits for it: `sharing` in the normal mode, the merge of overlapping
   /// sleeps, then the moves into the share. A store change is each save of the view context, and each
@@ -422,55 +316,6 @@ public final class FamilyStore {
     } catch {
       context.rollback()
       Self.logger.error("Merging sleeps failed: \(String(describing: error), privacy: .public)")
-    }
-  }
-
-  /// While this phone owns a share, moves every child and sleep that is not in the share yet into it. A move that
-  /// fails waits for the next store change.
-  private func moveIntoShare() async {
-    guard !sharing.isJoined, shareMoving.hasShare else { return }
-    do {
-      let objects = (try fetchObjects(Key.entity, in: privateStore) + fetchObjects(SleepKey.entity, in: privateStore))
-        .filter { !shareMoving.isInShare($0) }
-      guard !objects.isEmpty else { return }
-      try await shareMoving.moveIntoShare(objects)
-      reload()
-      onSave?()
-    } catch {
-      Self.logger.error("Moving into the share failed: \(String(describing: error), privacy: .public)")
-    }
-  }
-
-  /// `sharing` from the shares in both stores and the iCloud account.
-  private func refreshSharing() async {
-    let hasAccount = await Self.hasICloudAccount()
-    let share =
-      (try? container.fetchShares(in: sharedStore).first) ?? (try? container.fetchShares(in: privateStore).first)
-    let facts = ShareFacts(hasICloudAccount: hasAccount, share: share.map(Self.facts(of:)))
-    let new = FamilySharing(facts)
-    if new != sharing {
-      sharing = new
-      onSave?()
-    }
-  }
-
-  private static func facts(of share: CKShare) -> ShareFacts.Share {
-    let isOwnedByMe = share.currentUserParticipant?.role == .owner
-    let participants = share.participants.filter { $0.role != .owner }.map { participant in
-      ShareFacts.Participant(
-        accepted: participant.acceptanceStatus == .accepted,
-        givenName: participant.userIdentity.nameComponents?.givenName)
-    }
-    return ShareFacts.Share(
-      isOwnedByMe: isOwnedByMe, ownerGivenName: share.owner.userIdentity.nameComponents?.givenName,
-      participants: participants)
-  }
-
-  private static func hasICloudAccount() async -> Bool {
-    await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-      CKContainer(identifier: cloudKitContainerIdentifier).accountStatus { status, _ in
-        continuation.resume(returning: status == .available)
-      }
     }
   }
 
@@ -542,28 +387,9 @@ public final class FamilyStore {
 
   // MARK: Private
 
-  private enum Key {
-    static let entity = "Child"
-    static let identifier = "identifier"
-    static let name = "name"
-    static let birthYear = "birthYear"
-    static let birthMonth = "birthMonth"
-    static let birthDay = "birthDay"
-    static let photo = "photo"
-    static let addedAt = "addedAt"
-  }
+  static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "FamilyStore")
 
-  private enum SleepKey {
-    static let entity = "Sleep"
-    static let start = "start"
-    static let end = "end"
-    static let kind = "kind"
-    static let child = "child"
-  }
-
-  private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "FamilyStore")
-
-  private var context: NSManagedObjectContext { container.viewContext }
+  var context: NSManagedObjectContext { container.viewContext }
 
   private static func prepared(_ photo: Data?) async throws -> Data? {
     guard let photo else { return nil }
@@ -604,7 +430,7 @@ public final class FamilyStore {
     object.setValue(child, forKey: SleepKey.child)
   }
 
-  private func fetchObjects(_ entity: String, in store: NSPersistentStore) throws -> [NSManagedObject] {
+  func fetchObjects(_ entity: String, in store: NSPersistentStore) throws -> [NSManagedObject] {
     let request = NSFetchRequest<NSManagedObject>(entityName: entity)
     request.affectedStores = [store]
     return try context.fetch(request)
@@ -625,13 +451,6 @@ public final class FamilyStore {
     return try context.fetch(request).first
   }
 
-  private func write(name: String, birthDate: BirthDate, to object: NSManagedObject) {
-    object.setValue(name, forKey: Key.name)
-    object.setValue(Int32(birthDate.year), forKey: Key.birthYear)
-    object.setValue(Int16(birthDate.month), forKey: Key.birthMonth)
-    object.setValue(Int16(birthDate.day), forKey: Key.birthDay)
-  }
-
   private func childObject(_ id: Child.ID) throws -> NSManagedObject {
     let request = NSFetchRequest<NSManagedObject>(entityName: Key.entity)
     request.predicate = NSPredicate(format: "%K == %@", Key.identifier, id as NSUUID)
@@ -648,7 +467,7 @@ public final class FamilyStore {
     onSave?()
   }
 
-  private func reload() {
+  func reload() {
     let request = NSFetchRequest<NSManagedObject>(entityName: Key.entity)
     request.sortDescriptors = [NSSortDescriptor(key: Key.addedAt, ascending: true)]
     let objects = (try? context.fetch(request)) ?? []
@@ -656,15 +475,7 @@ public final class FamilyStore {
     var onlyHere: [Child] = []
     var inSharedStore: [Child] = []
     for object in objects {
-      guard let id = object.value(forKey: Key.identifier) as? UUID,
-        let year = object.value(forKey: Key.birthYear) as? Int,
-        let month = object.value(forKey: Key.birthMonth) as? Int,
-        let day = object.value(forKey: Key.birthDay) as? Int,
-        let birthDate = BirthDate(year: year, month: month, day: day)
-      else { continue }
-      let child = Child(
-        id: id, name: object.value(forKey: Key.name) as? String ?? "", birthDate: birthDate,
-        photo: object.value(forKey: Key.photo) as? Data)
+      guard let child = Self.child(from: object) else { continue }
       let store = object.objectID.persistentStore
       if store == sharedStore { inSharedStore.append(child) }
       if sharing.isJoined && store == privateStore {
@@ -680,16 +491,7 @@ public final class FamilyStore {
     let sleepRequest = NSFetchRequest<NSManagedObject>(entityName: SleepKey.entity)
     sleepRequest.sortDescriptors = [NSSortDescriptor(key: SleepKey.start, ascending: false)]
     let sleepObjects = (try? context.fetch(sleepRequest)) ?? []
-    sleeps = sleepObjects.compactMap { object in
-      guard let id = object.value(forKey: Key.identifier) as? UUID,
-        let childID = (object.value(forKey: SleepKey.child) as? NSManagedObject)?.value(forKey: Key.identifier)
-          as? UUID,
-        let start = object.value(forKey: SleepKey.start) as? Date
-      else { return nil }
-      let kind = (object.value(forKey: SleepKey.kind) as? String).flatMap(SleepKind.init(rawValue:)) ?? .nap
-      return Sleep(
-        id: id, childID: childID, start: start, end: object.value(forKey: SleepKey.end) as? Date, kind: kind)
-    }
+    sleeps = sleepObjects.compactMap(Self.sleep(from:))
   }
 
   /// The compiled model, loaded once from this framework's bundle.
