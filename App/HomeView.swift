@@ -264,7 +264,7 @@ struct MainButtonStyle: ButtonStyle {
   }
 }
 
-struct MainButtonLabelStyle: LabelStyle {
+private struct MainButtonLabelStyle: LabelStyle {
   let iconColor: Color
 
   func makeBody(configuration: Configuration) -> some View {

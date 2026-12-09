@@ -1,6 +1,5 @@
 import Core
 import SwiftUI
-import UIKit
 
 /// The Charts tab: one week of the selected child, with the header and its arrows, the two stat cards,
 /// "Hours per day", the timeline "When <name> slept", and the "What to try" card, or the empty state with

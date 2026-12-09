@@ -38,7 +38,7 @@ final class CloudSharing: NSObject {
   }
 }
 
-extension CloudSharing: @preconcurrency UICloudSharingControllerDelegate {
+extension CloudSharing: UICloudSharingControllerDelegate {
   func itemTitle(for csc: UICloudSharingController) -> String? {
     FamilyStore.shareTitle
   }
@@ -71,7 +71,7 @@ extension CloudSharing: @preconcurrency UICloudSharingControllerDelegate {
   }
 }
 
-extension CloudSharing: @preconcurrency UIAdaptivePresentationControllerDelegate {
+extension CloudSharing: UIAdaptivePresentationControllerDelegate {
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
     refresh()
   }

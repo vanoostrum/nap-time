@@ -17,16 +17,11 @@ final class SleepTimerController {
 
   private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "SleepTimer")
   /// The silent sound of a scheduled start, in the app bundle: Theo wants no sound at 04:00.
-  static let silence = "Silence.caf"
+  private static let silence = "Silence.caf"
 
   init(store: FamilyStore, mode: AppMode) {
     self.store = store
     self.isEnabled = mode.areLiveActivitiesEnabled
-  }
-
-  /// Reconciles once for the launch. `AppModel` runs the other triggers.
-  func start() {
-    reconcile()
   }
 
   /// "Sleep time" or "Nap time": requests the timer of the child's running sleep. It requests none when the child already has a
