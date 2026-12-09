@@ -37,6 +37,27 @@ public enum SleepTimerChange: Equatable, Sendable {
   case end(id: String)
 }
 
+/// What "Awake" on a sleep timer did. Only a sleep that ended, now or before, closes the timer.
+public enum AwakeOutcome: Sendable {
+  /// "Awake" ended the child's running sleep.
+  case sleepEnded
+  /// The sleep had already ended, or a merge deleted it, so "Awake" ended nothing.
+  case sleepAlreadyEnded
+  /// The family store did not load, so "Awake" ended nothing. The sleep may still run.
+  case storeNotLoaded
+  /// Ending the sleep threw this error, so the sleep still runs.
+  case endFailed(any Error)
+
+  /// True when the sleep no longer runs, so the timer card closes and its nudge goes. False when the sleep may
+  /// still run, so the card keeps counting.
+  public var closesTimer: Bool {
+    switch self {
+    case .sleepEnded, .sleepAlreadyEnded: true
+    case .storeNotLoaded, .endFailed: false
+    }
+  }
+}
+
 /// The rules of the sleep timer on the Lock Screen and in the Dynamic Island (ADR 0008).
 public enum SleepTimerRule {
   /// When the timer of a running sleep shows: `nil` for now, or the scheduled date.
@@ -87,8 +108,19 @@ public enum SleepTimerRule {
 
   /// "Awake" on a timer ends the sleep only when the child's running sleep has the timer's sleep id. So it never
   /// ends a newer sleep, and does nothing for a sleep that has ended or that a merge deleted.
-  public static func awakeEndsSleep(sleepID: UUID, childSleeps: [Sleep]) -> Bool {
-    childSleeps.contains { $0.id == sleepID && $0.isRunning }
+  ///
+  /// `childSleeps` is the child's sleeps from the store, or `nil` when the store did not load. Then the rule ends
+  /// nothing. It calls `endSleep` at most once, and gives the error that `endSleep` throws in `endFailed`, so the
+  /// caller can log it.
+  public static func awake(sleepID: UUID, childSleeps: [Sleep]?, endSleep: () throws -> Void) -> AwakeOutcome {
+    guard let childSleeps else { return .storeNotLoaded }
+    guard childSleeps.contains(where: { $0.id == sleepID && $0.isRunning }) else { return .sleepAlreadyEnded }
+    do {
+      try endSleep()
+      return .sleepEnded
+    } catch {
+      return .endFailed(error)
+    }
   }
 
   private static func change(

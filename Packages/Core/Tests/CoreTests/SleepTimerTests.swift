@@ -252,19 +252,73 @@ import Testing
     #expect(changes == [.end(id: "b")])
   }
 
-  // MARK: Awake (criterion 10)
+  // MARK: Awake
 
-  @Test func awakeEndsOnlyTheChildsRunningSleepWithThatId() {
+  @Test func awakeOnTheRunningSleepEndsItAndClosesTheTimer() {
+    let night = running(mila, from: "2026-11-16T19:42:00+01:00", .night)
+    var endSleepCalls = 0
+
+    let outcome = SleepTimerRule.awake(sleepID: night.id, childSleeps: [night]) { endSleepCalls += 1 }
+
+    guard case .sleepEnded = outcome else {
+      Issue.record("Expected sleepEnded, got \(outcome)")
+      return
+    }
+    #expect(endSleepCalls == 1)
+    #expect(outcome.closesTimer)
+  }
+
+  @Test func awakeOnASleepThatIsNotRunningEndsNothingAndClosesTheTimer() {
     let night = running(mila, from: "2026-11-16T19:42:00+01:00", .night)
     var ended = night
     ended.end = date("2026-11-17T06:30:00+01:00")
     let nap = running(mila, from: "2026-11-17T09:00:00+01:00", .nap)
+    // Review focus 3: the other phone ended the sleep. 4: a merge deleted it. 5: the partner started a nap.
+    let cases: [[Sleep]] = [[ended], [], [nap, ended]]
 
-    #expect(SleepTimerRule.awakeEndsSleep(sleepID: night.id, childSleeps: [night]))
-    #expect(!SleepTimerRule.awakeEndsSleep(sleepID: night.id, childSleeps: [ended]))
-    #expect(!SleepTimerRule.awakeEndsSleep(sleepID: night.id, childSleeps: []))
-    // Review focus 2: the partner woke Mila and started a nap. "Awake" on the night card keeps the nap.
-    #expect(!SleepTimerRule.awakeEndsSleep(sleepID: night.id, childSleeps: [nap, ended]))
+    for childSleeps in cases {
+      var endSleepCalls = 0
+
+      let outcome = SleepTimerRule.awake(sleepID: night.id, childSleeps: childSleeps) { endSleepCalls += 1 }
+
+      guard case .sleepAlreadyEnded = outcome else {
+        Issue.record("Expected sleepAlreadyEnded for \(childSleeps), got \(outcome)")
+        continue
+      }
+      #expect(endSleepCalls == 0)
+      #expect(outcome.closesTimer)
+    }
+  }
+
+  @Test func awakeWhenTheStoreDidNotLoadEndsNothingAndKeepsTheTimer() {
+    var endSleepCalls = 0
+
+    let outcome = SleepTimerRule.awake(sleepID: UUID(), childSleeps: nil) { endSleepCalls += 1 }
+
+    guard case .storeNotLoaded = outcome else {
+      Issue.record("Expected storeNotLoaded, got \(outcome)")
+      return
+    }
+    #expect(endSleepCalls == 0)
+    #expect(!outcome.closesTimer)
+  }
+
+  @Test func awakeWhenEndingTheSleepFailsKeepsTheTimerAndCarriesTheError() {
+    let night = running(mila, from: "2026-11-16T19:42:00+01:00", .night)
+    var endSleepCalls = 0
+
+    let outcome = SleepTimerRule.awake(sleepID: night.id, childSleeps: [night]) {
+      endSleepCalls += 1
+      throw SaveFailed()
+    }
+
+    guard case .endFailed(let error) = outcome else {
+      Issue.record("Expected endFailed, got \(outcome)")
+      return
+    }
+    #expect(error is SaveFailed)
+    #expect(endSleepCalls == 1)
+    #expect(!outcome.closesTimer)
   }
 
   // MARK: Helpers
@@ -285,3 +339,6 @@ import Testing
       showsFrom: showsFrom.map(date), isShowing: true)
   }
 }
+
+/// The error that a failed save of `endSleep` throws in the tests of "Awake".
+private struct SaveFailed: Error {}
