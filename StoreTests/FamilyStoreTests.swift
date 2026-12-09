@@ -459,6 +459,53 @@ import UniformTypeIdentifiers
     #expect(calls == 2)
   }
 
+  // MARK: --fail-writes
+
+  /// Each writer with a change to save throws, and leaves the store as it was.
+  @Test @MainActor func withFailWritesEachWriteThrowsAndChangesNothing() async throws {
+    let store = try await load(.napping, now: "2026-06-21T14:00:00+02:00", failsWrites: true)
+    var calls = 0
+    store.onSave = { calls += 1 }
+    let mila = try #require(store.children.first { $0.name == "Mila" })
+    let noah = try #require(store.children.first { $0.name == "Noah" })
+    let lastNight = try #require(store.sleeps(of: mila.id).first { $0.kind == .night })
+    let newNap = Sleep(
+      id: UUID(), childID: noah.id, start: date("2026-06-21T08:00:00+02:00"), end: date("2026-06-21T09:00:00+02:00"),
+      kind: .nap)
+    let writes: [(String, () async throws -> Void)] = [
+      ("add", { try await store.add(name: "Kai", birthDate: day(2025, 1, 2), photo: nil) }),
+      ("update", { try await store.update(mila.id, name: "Mia", birthDate: mila.birthDate, newPhoto: nil) }),
+      ("delete", { try store.delete(noah.id) }),
+      ("startSleep", { try store.startSleep(childID: noah.id, at: date("2026-06-21T14:00:00+02:00"), kind: .nap) }),
+      ("endSleep", { try store.endSleep(childID: mila.id, at: date("2026-06-21T14:00:00+02:00")) }),
+      ("saveSleep", { try store.saveSleep(newNap) }),
+      ("deleteSleep", { try store.deleteSleep(id: lastNight.id) }),
+    ]
+    let children = store.children
+    let sleeps = store.sleeps
+
+    for (name, write) in writes {
+      await #expect(throws: FamilyStoreError.writeFailedInTestMode, "\(name)") { try await write() }
+      await store.processStoreChange()
+
+      #expect(store.children == children, "\(name)")
+      #expect(store.sleeps == sleeps, "\(name)")
+      #expect(calls == 0, "\(name)")
+      #expect(!store.container.viewContext.hasChanges, "\(name)")
+    }
+  }
+
+  /// A writer with nothing to save does not throw.
+  @Test @MainActor func withFailWritesAWriteWithNoChangeDoesNotThrow() async throws {
+    let store = try await load(.napping, now: "2026-06-21T14:00:00+02:00", failsWrites: true)
+    let mila = try #require(store.children.first { $0.name == "Mila" })
+    let noah = try #require(store.children.first { $0.name == "Noah" })
+
+    try store.startSleep(childID: mila.id, at: date("2026-06-21T14:00:00+02:00"), kind: .nap)
+    try store.endSleep(childID: noah.id, at: date("2026-06-21T14:00:00+02:00"))
+    try store.deleteSleep(id: UUID())
+  }
+
   // MARK: Helpers
 
   private func date(_ iso: String) -> Date {
@@ -477,11 +524,11 @@ import UniformTypeIdentifiers
   }
 
   @MainActor private func load(
-    _ seed: Seed, now: String? = nil, shareMoving: (any ShareMoving)? = nil
+    _ seed: Seed, now: String? = nil, failsWrites: Bool = false, shareMoving: (any ShareMoving)? = nil
   ) async throws -> FamilyStore {
     let standard = TestEnvironment.standard
     let environment = TestEnvironment(
-      now: now.map(date) ?? standard.now, timeZone: standard.timeZone, seed: seed)
+      now: now.map(date) ?? standard.now, timeZone: standard.timeZone, seed: seed, failsWrites: failsWrites)
     return try await FamilyStore.load(
       .test(environment), appGroupContainerURL: nil, seedPhoto: { _ in nil }, shareMoving: shareMoving)
   }

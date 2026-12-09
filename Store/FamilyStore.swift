@@ -58,6 +58,8 @@ public final class FamilyStore {
   /// The latest run of `processStoreChange`. Each run waits for the run before it.
   @ObservationIgnored private var run: Task<Void, Never>?
   @ObservationIgnored private var observers: [any NSObjectProtocol] = []
+  /// Test mode with `--fail-writes`, after the seed has loaded: each write throws.
+  @ObservationIgnored private var failsWrites = false
 
   private init(
     container: NSPersistentCloudKitContainer, privateStore: NSPersistentStore, sharedStore: NSPersistentStore,
@@ -158,6 +160,9 @@ public final class FamilyStore {
       store.observeChanges()
     }
     await store.processStoreChange()
+    if case .test(let environment) = mode {
+      store.failsWrites = environment.failsWrites
+    }
     return store
   }
 
@@ -258,8 +263,8 @@ public final class FamilyStore {
   }
 
   /// The sleep is in the private store while the phone is `joined`, so it is only on this phone.
-  func isOnlyOnThisPhone(sleepID: Sleep.ID) -> Bool {
-    guard sharing.isJoined, let object = try? sleepObject(sleepID) else { return false }
+  func isOnlyOnThisPhone(sleepID: Sleep.ID) throws -> Bool {
+    guard sharing.isJoined, let object = try sleepObject(sleepID) else { return false }
     return object.objectID.persistentStore == privateStore
   }
 
@@ -314,7 +319,7 @@ public final class FamilyStore {
       try save()
     } catch {
       context.rollback()
-      Self.logger.error("Merging sleeps failed: \(String(describing: error), privacy: .public)")
+      Self.logger.failure("Merging sleeps failed", error: error)
     }
   }
 
@@ -447,18 +452,43 @@ public final class FamilyStore {
     return object
   }
 
-  /// Saves the view context. A save is a store change, and calls `onSave`.
+  /// Throws `FamilyStoreError.writeFailedInTestMode` in test mode with `--fail-writes`, after the seed has loaded.
+  func throwIfWritesFail() throws {
+    if failsWrites { throw FamilyStoreError.writeFailedInTestMode }
+  }
+
+  /// Saves the view context. A save is a store change, and calls `onSave`. A save that throws rolls the view context
+  /// back, so the failed change does not come back with the next save, and is not a store change.
   private func save() throws {
-    if context.hasChanges { try context.save() }
+    if context.hasChanges {
+      do {
+        try throwIfWritesFail()
+        try context.save()
+      } catch {
+        context.rollback()
+        throw error
+      }
+    }
     reload()
     storeChanged()
     onSave?()
   }
 
+  /// Reads the children and the sleeps again. A fetch that fails is logged, and the last good lists stay.
   func reload() {
     let request = NSFetchRequest<NSManagedObject>(entityName: Key.entity)
     request.sortDescriptors = [NSSortDescriptor(key: Key.addedAt, ascending: true)]
-    let objects = (try? context.fetch(request)) ?? []
+    let sleepRequest = NSFetchRequest<NSManagedObject>(entityName: SleepKey.entity)
+    sleepRequest.sortDescriptors = [NSSortDescriptor(key: SleepKey.start, ascending: false)]
+    let objects: [NSManagedObject]
+    let sleepObjects: [NSManagedObject]
+    do {
+      objects = try context.fetch(request)
+      sleepObjects = try context.fetch(sleepRequest)
+    } catch {
+      Self.logger.failure("Reading the family store failed", error: error)
+      return
+    }
     var family: [Child] = []
     var onlyHere: [Child] = []
     var inSharedStore: [Child] = []
@@ -475,10 +505,6 @@ public final class FamilyStore {
     children = family + onlyHere
     onlyOnThisPhone = Set(onlyHere.map(\.id))
     sharedStoreChildren = inSharedStore
-
-    let sleepRequest = NSFetchRequest<NSManagedObject>(entityName: SleepKey.entity)
-    sleepRequest.sortDescriptors = [NSSortDescriptor(key: SleepKey.start, ascending: false)]
-    let sleepObjects = (try? context.fetch(sleepRequest)) ?? []
     sleeps = sleepObjects.compactMap(Self.sleep(from:))
   }
 

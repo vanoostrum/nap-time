@@ -1,3 +1,4 @@
+import CloudKit
 import Core
 import CoreData
 import Foundation
@@ -46,8 +47,8 @@ import Testing
 
     let milas = try #require(running(of: mila, in: store))
     let lous = try #require(running(of: lou, in: store))
-    #expect(!store.isOnlyOnThisPhone(sleepID: milas.id))
-    #expect(store.isOnlyOnThisPhone(sleepID: lous.id))
+    #expect(try !store.isOnlyOnThisPhone(sleepID: milas.id))
+    #expect(try store.isOnlyOnThisPhone(sleepID: lous.id))
   }
 
   @Test @MainActor func onThePartnerPhoneSaveSleepKeepsEachSleepInTheStoreOfItsChild() async throws {
@@ -59,12 +60,12 @@ import Testing
         end: date("2026-06-21T09:00:00+02:00"), kind: .nap)
 
       try store.saveSleep(new)
-      #expect(store.isOnlyOnThisPhone(sleepID: new.id) == onlyHere, "new sleep of \(name)")
+      #expect(try store.isOnlyOnThisPhone(sleepID: new.id) == onlyHere, "new sleep of \(name)")
 
       var edited = new
       edited.end = date("2026-06-21T09:30:00+02:00")
       try store.saveSleep(edited)
-      #expect(store.isOnlyOnThisPhone(sleepID: new.id) == onlyHere, "edited sleep of \(name)")
+      #expect(try store.isOnlyOnThisPhone(sleepID: new.id) == onlyHere, "edited sleep of \(name)")
       #expect(store.sleeps(of: child.id).filter { $0.id == new.id }.map(\.end) == [edited.end])
 
       try store.deleteSleep(id: new.id)
@@ -80,7 +81,7 @@ import Testing
 
     #expect(store.onlyOnThisPhone.isEmpty)
     let started = try #require(running(of: mila, in: store))
-    #expect(!store.isOnlyOnThisPhone(sleepID: started.id))
+    #expect(try !store.isOnlyOnThisPhone(sleepID: started.id))
     #expect(store.children.map(\.name) == ["Mila", "Noah"])
   }
 
@@ -160,7 +161,6 @@ import Testing
 
   @Test @MainActor func withNoShareNothingMoves() async throws {
     let seam = RecordingShareMoving(failures: 0)
-    seam.hasShare = false
     let store = try await load(.family, shareMoving: seam)
     let mila = try named("Mila", in: store)
 
@@ -170,14 +170,91 @@ import Testing
     #expect(seam.attempts == 0)
   }
 
+  @Test(arguments: [RecordingShareMoving.Read.hasShare, .isInShare])
+  @MainActor func aSeamThatCannotReadTheShareMovesNothingUntilTheNextStoreChange(
+    read: RecordingShareMoving.Read
+  ) async throws {
+    let seam = RecordingShareMoving(failures: 0)
+    let store = try await load(.shared, shareMoving: seam)
+    seam.share(everythingIn: store)
+    var calls = 0
+    store.onSave = { calls += 1 }
+    let mila = try named("Mila", in: store)
+    seam.failingRead = read
+
+    // The save runs a store change, whose read throws. The next store change moves the sleep.
+    try store.startSleep(childID: mila.id, at: date("2026-06-21T09:00:00+02:00"), kind: .nap)
+    let sleep = try #require(running(of: mila, in: store))
+    await store.processStoreChange()
+
+    #expect(seam.failingRead == nil, "The read threw once")
+    #expect(seam.attempts == 1, "The store change with the failed read moved nothing")
+    #expect(seam.moved == [sleep.id])
+    #expect(calls == 2, "The save and the one move: no call for the failed read")
+  }
+
+  // MARK: --fail-writes
+
+  @Test @MainActor func withFailWritesEachSeedLoadsAsWithout() async throws {
+    for seed in Seed.allCases {
+      let plain = try await load(seed)
+      let failing = try await load(seed, failsWrites: true)
+
+      #expect(failing.children.map(\.name) == plain.children.map(\.name), "\(seed)")
+      #expect(failing.children.map(\.birthDate) == plain.children.map(\.birthDate), "\(seed)")
+      #expect(sleepFields(of: failing) == sleepFields(of: plain), "\(seed)")
+      #expect(failing.sharing == plain.sharing, "\(seed)")
+    }
+    let overlapping = try await load(.overlapping, failsWrites: true)
+    #expect(SleepMerge.merges(of: overlapping.sleeps).isEmpty, "The overlapping seed loads merged")
+  }
+
+  @Test(arguments: [false, true])
+  @MainActor func inTestModeTheSharingWritesThrowAfterTheStoreChange(failsWrites: Bool) async throws {
+    let expected = failsWrites ? FamilyStoreError.writeFailedInTestMode : .sharingNeedsCloudKit
+    let share = CKShare(recordZoneID: CKRecordZone.ID(zoneName: "Family"))
+    for write in [SharingWrite.persistUpdatedShare, .didStopSharing] {
+      let store = try await load(.family, now: "2026-06-22T07:30:00+02:00", failsWrites: failsWrites)
+      let mila = try named("Mila", in: store)
+      // Two overlapping naps, as from the other phone: only the work of a store change merges them.
+      for (start, end) in [("13:00", "14:00"), ("13:30", "15:00")] {
+        try store.insertAsIfSynced(
+          Sleep(
+            id: UUID(), childID: mila.id, start: date("2026-06-21T\(start):00+02:00"),
+            end: date("2026-06-21T\(end):00+02:00"), kind: .nap))
+      }
+
+      await #expect(throws: expected, "\(write)") {
+        switch write {
+        case .persistUpdatedShare: try await store.persistUpdatedShare(share)
+        case .didStopSharing: try await store.didStopSharing()
+        }
+      }
+
+      // The store change reloads both naps. It merges them, but with --fail-writes the merge save throws too.
+      let naps = store.sleeps(of: mila.id).filter { $0.kind == .nap }
+      #expect(naps.count == (failsWrites ? 2 : 1), "\(write) ran the store change")
+    }
+  }
+
   // MARK: Helpers
 
+  private enum SharingWrite {
+    case persistUpdatedShare
+    case didStopSharing
+  }
+
+  /// The start, end, and kind of each sleep, newest first: two loads give their sleeps new ids.
+  @MainActor private func sleepFields(of store: FamilyStore) -> [String] {
+    store.sleeps.map { "\($0.start) \(String(describing: $0.end)) \($0.kind)" }
+  }
+
   @MainActor private func load(
-    _ seed: Seed, now: String? = nil, shareMoving: (any ShareMoving)? = nil
+    _ seed: Seed, now: String? = nil, failsWrites: Bool = false, shareMoving: (any ShareMoving)? = nil
   ) async throws -> FamilyStore {
     let standard = TestEnvironment.standard
     let environment = TestEnvironment(
-      now: now.map(date) ?? standard.now, timeZone: standard.timeZone, seed: seed)
+      now: now.map(date) ?? standard.now, timeZone: standard.timeZone, seed: seed, failsWrites: failsWrites)
     return try await FamilyStore.load(
       .test(environment), appGroupContainerURL: nil, seedPhoto: { _ in nil }, shareMoving: shareMoving)
   }
@@ -205,7 +282,15 @@ import Testing
 /// A sharing seam that records the moved ids and can fail. It starts with no share.
 @MainActor
 final class RecordingShareMoving: ShareMoving {
-  var hasShare = false
+  /// A read of the share.
+  enum Read {
+    case hasShare
+    case isInShare
+  }
+
+  var ownsShare = false
+  /// The read that throws once, the next time it runs.
+  var failingRead: Read?
   private(set) var attempts = 0
   private(set) var moved: [UUID] = []
   private var inShare: Set<UUID> = []
@@ -217,7 +302,15 @@ final class RecordingShareMoving: ShareMoving {
 
   struct NoConnection: Error {}
 
-  func isInShare(_ object: NSManagedObject) -> Bool {
+  var hasShare: Bool {
+    get throws {
+      try read(.hasShare)
+      return ownsShare
+    }
+  }
+
+  func isInShare(_ object: NSManagedObject) throws -> Bool {
+    try read(.isInShare)
     guard let id = object.value(forKey: "identifier") as? UUID else { return true }
     return inShare.contains(id)
   }
@@ -236,6 +329,12 @@ final class RecordingShareMoving: ShareMoving {
   /// The phone owns a share, and every child and sleep of the store is in it, as after the seed of a share.
   func share(everythingIn store: FamilyStore) {
     inShare.formUnion(store.children.map(\.id) + store.sleeps.map(\.id))
-    hasShare = true
+    ownsShare = true
+  }
+
+  private func read(_ read: Read) throws {
+    guard failingRead == read else { return }
+    failingRead = nil
+    throw NoConnection()
   }
 }

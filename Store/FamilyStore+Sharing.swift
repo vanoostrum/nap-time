@@ -28,32 +28,42 @@ extension FamilyStore {
     onSave?()
   }
 
-  /// Saves a change that the iCloud sharing sheet made to the share, such as a new participant.
-  public func persistUpdatedShare(_ share: CKShare) async {
-    let store = sharing.isJoined ? sharedStore : privateStore
-    do {
-      _ = try await container.persistUpdatedShare(share, in: store)
-    } catch {
-      Self.logger.error("Saving the share failed: \(String(describing: error), privacy: .public)")
+  /// Saves a change that the iCloud sharing sheet made to the share, such as a new participant. Throws when the save
+  /// fails, and always in test mode.
+  public func persistUpdatedShare(_ share: CKShare) async throws {
+    try await writeShare {
+      _ = try await container.persistUpdatedShare(share, in: sharing.isJoined ? sharedStore : privateStore)
     }
-    await processStoreChange()
   }
 
   /// After the iCloud sharing sheet stopped sharing. On a phone that joined a family, the partner left it: the
-  /// family's children and sleeps leave this phone. On the owner's phone, the children stay.
-  public func didStopSharing() async {
-    if sharing.isJoined, let share = try? container.fetchShares(in: sharedStore).first {
-      do {
-        _ = try await container.purgeObjectsAndRecordsInZone(with: share.recordID.zoneID, in: sharedStore)
-      } catch {
-        Self.logger.error("Leaving the family failed: \(String(describing: error), privacy: .public)")
-      }
+  /// family's children and sleeps leave this phone. On the owner's phone, the children stay. Throws when leaving
+  /// fails, so the family's data is still on this phone, and always in test mode.
+  public func didStopSharing() async throws {
+    try await writeShare {
+      guard sharing.isJoined, let share = try container.fetchShares(in: sharedStore).first else { return }
+      _ = try await container.purgeObjectsAndRecordsInZone(with: share.recordID.zoneID, in: sharedStore)
+    }
+  }
+
+  /// Runs a write of the iCloud sharing sheet, then the work of a store change, also when the write throws. In test
+  /// mode the write throws before it reaches CloudKit: `writeFailedInTestMode` with `--fail-writes`, else
+  /// `sharingNeedsCloudKit`.
+  private func writeShare(_ write: () async throws -> Void) async throws {
+    var failure: (any Error)?
+    do {
+      try throwIfWritesFail()
+      guard mode.isCloudKitEnabled else { throw FamilyStoreError.sharingNeedsCloudKit }
+      try await write()
+    } catch {
+      failure = error
     }
     await processStoreChange()
+    if let failure { throw failure }
   }
 
   /// While this phone owns a share, moves every child and sleep that is not in the share yet into it. A move that
-  /// fails waits for the next store change.
+  /// fails, or a seam that cannot read the share, is logged and waits for the next store change.
   func moveIntoShare() async {
     guard let shareMoving, !sharing.isJoined else { return }
     do {
@@ -65,16 +75,23 @@ extension FamilyStore {
       reload()
       onSave?()
     } catch {
-      Self.logger.error("Moving into the share failed: \(String(describing: error), privacy: .public)")
+      Self.logger.failure("Moving into the share failed", error: error)
     }
   }
 
-  /// `sharing` from the shares in both stores and the iCloud account.
+  /// `sharing` from the shares in both stores and the iCloud account. A read that fails is logged, and `sharing`
+  /// stays as it is.
   func refreshSharing() async {
-    let hasAccount = (try? await Self.hasICloudAccount()) ?? false
-    let share =
-      (try? container.fetchShares(in: sharedStore).first) ?? (try? container.fetchShares(in: privateStore).first)
-    let facts = ShareFacts(hasICloudAccount: hasAccount, share: share.map(Self.facts(of:)))
+    let facts: ShareFacts
+    do {
+      let hasAccount = try await Self.hasICloudAccount()
+      // The share that this phone joined comes first, then the share that it owns.
+      let share = try (container.fetchShares(in: sharedStore) + container.fetchShares(in: privateStore)).first
+      facts = ShareFacts(hasICloudAccount: hasAccount, share: share.map(Self.facts(of:)))
+    } catch {
+      Self.logger.failure("Reading the sharing state failed", error: error)
+      return
+    }
     let new = FamilySharing(facts)
     if new != sharing {
       sharing = new

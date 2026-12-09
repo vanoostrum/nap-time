@@ -19,6 +19,8 @@ public enum FamilyStoreError: Error, Equatable, CustomStringConvertible {
   case sharingNeedsCloudKit
   /// The family has no share, and this phone cannot make one.
   case noShare
+  /// Test mode runs with `--fail-writes`, so each write after the seed throws.
+  case writeFailedInTestMode
 
   public var description: String {
     switch self {
@@ -38,6 +40,8 @@ public enum FamilyStoreError: Error, Equatable, CustomStringConvertible {
       "Sharing needs iCloud, which test mode does not use"
     case .noShare:
       "The family has no share"
+    case .writeFailedInTestMode:
+      "Test mode runs with --fail-writes"
     }
   }
 }
