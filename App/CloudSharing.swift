@@ -42,7 +42,7 @@ extension CloudSharing: UICloudSharingControllerDelegate {
   }
 
   func cloudSharingController(_ csc: UICloudSharingController, failedToSaveShareWithError error: any Error) {
-    Self.logger.error("The sharing sheet failed: \(String(describing: error), privacy: .public)")
+    Self.logger.failure("The sharing sheet failed", error: error)
     refresh()
   }
 
@@ -51,6 +51,8 @@ extension CloudSharing: UICloudSharingControllerDelegate {
     Task {
       do {
         try await store.persistUpdatedShare(share)
+      } catch is CancellationError {
+        return
       } catch {
         Self.logger.failure("Saving the share failed", error: error)
       }
@@ -62,6 +64,8 @@ extension CloudSharing: UICloudSharingControllerDelegate {
     Task {
       do {
         try await store.didStopSharing()
+      } catch is CancellationError {
+        return
       } catch {
         Self.logger.failure("Leaving the family failed", error: error)
       }

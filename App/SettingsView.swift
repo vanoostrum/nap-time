@@ -217,8 +217,10 @@ struct SettingsView: View {
       do {
         let share = try await store.share()
         sharing.present(share, store: store)
+      } catch is CancellationError {
+        // Nothing to show.
       } catch {
-        Self.logger.error("Sharing failed: \(String(describing: error), privacy: .public)")
+        Self.logger.failure("Sharing failed", error: error)
         failedButton = button
       }
       opensSharing = false

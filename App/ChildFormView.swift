@@ -1,4 +1,6 @@
 import Core
+import NapTimeStore
+import OSLog
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -36,6 +38,8 @@ struct ChildFormView: View {
   @State private var isLoadingPhoto = false
   @State private var errorText: String?
   @FocusState private var nameIsFocused: Bool
+
+  private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "FamilyStore")
 
   init(
     kind: ChildFormKind, today: BirthDate, calendar: Calendar, onlyOnThisPhone: Bool = false,
@@ -262,7 +266,10 @@ struct ChildFormView: View {
       do {
         guard let data = try await item.loadTransferable(type: Data.self) else { throw CocoaError(.fileReadUnknown) }
         pickedPhoto = data
+      } catch is CancellationError {
+        // The form closed.
       } catch {
+        Self.logger.failure("The photo did not load", error: error)
         errorText = "Nap Time could not load this photo. Try another one."
       }
       isLoadingPhoto = false
@@ -276,7 +283,10 @@ struct ChildFormView: View {
     Task {
       do {
         try await onSave(validName, birthDate, pickedPhoto)
+      } catch is CancellationError {
+        // The form closed.
       } catch {
+        Self.logger.failure("Saving the child failed", error: error)
         errorText = "Nap Time could not save this. Try again."
       }
       isSaving = false

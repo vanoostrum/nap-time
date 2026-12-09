@@ -1,4 +1,6 @@
 import Core
+import NapTimeStore
+import OSLog
 import SwiftUI
 
 /// The form to add, edit, or end a sleep: the type, "Fell asleep", and "Woke up".
@@ -26,6 +28,8 @@ struct SleepFormView: View {
   @State private var draft = Date()
   @State private var confirmsDelete = false
   @State private var errorText: String?
+
+  private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "FamilyStore")
 
   private enum Field: String, Identifiable {
     case fellAsleep
@@ -256,6 +260,7 @@ struct SleepFormView: View {
     do {
       try onSave(edited)
     } catch {
+      Self.logger.failure("Saving the sleep failed", error: error)
       errorText = "Nap Time could not save this. Try again."
     }
   }
@@ -264,6 +269,7 @@ struct SleepFormView: View {
     do {
       try onDelete(sleep)
     } catch {
+      Self.logger.failure("Deleting the sleep failed", error: error)
       confirmsDelete = false
       errorText = "Nap Time could not delete this. Try again."
     }

@@ -63,8 +63,10 @@ final class NudgeScheduler: NSObject {
   private nonisolated static func requestAuthorization() async -> Bool {
     do {
       return try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+    } catch is CancellationError {
+      return false
     } catch {
-      logger.error("The notification prompt failed: \(String(describing: error), privacy: .public)")
+      logger.failure("The notification prompt failed", error: error)
       return false
     }
   }
@@ -80,8 +82,10 @@ final class NudgeScheduler: NSObject {
     for nudge in sync.nudgesToAdd {
       do {
         try await center.add(request(for: nudge))
+      } catch is CancellationError {
+        return []
       } catch {
-        logger.error("A nudge was not added: \(String(describing: error), privacy: .public)")
+        logger.failure("A nudge was not added", error: error)
       }
     }
     return await center.pendingNotificationRequests().map(\.identifier).sorted()

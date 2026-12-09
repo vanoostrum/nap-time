@@ -62,11 +62,7 @@ struct EndSleepIntent: LiveActivityIntent {
       logger.error("Awake did not end the sleep: the family store did not load")
     }
     if case .endFailed(let error) = outcome {
-      logger.error(
-        """
-        Awake did not end the sleep: \(String(reflecting: type(of: error)), privacy: .public) \
-        \((error as NSError).code, privacy: .public): \(String(describing: error), privacy: .private)
-        """)
+      logger.failure("Awake did not end the sleep", error: error)
     }
   }
 

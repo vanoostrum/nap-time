@@ -14,8 +14,10 @@
       logger.info("Initializing the CloudKit schema")
       do {
         try await store.initializeCloudKitSchema()
+      } catch is CancellationError {
+        return
       } catch {
-        logger.error("The CloudKit schema did not initialize: \(String(describing: error), privacy: .public)")
+        logger.failure("The CloudKit schema did not initialize", error: error)
         return
       }
       if await addShareRecordType() {
@@ -39,13 +41,13 @@
         _ = try records.saveResults[share.recordID]?.get()
         shareSaved = true
       } catch {
-        logger.error("The share record type was not added: \(String(describing: error), privacy: .public)")
+        logger.failure("The share record type was not added", error: error)
       }
       do {
         let zones = try await database.modifyRecordZones(saving: [], deleting: [zone.zoneID])
         try zones.deleteResults[zone.zoneID]?.get()
       } catch {
-        logger.error("The zone SchemaInit was not deleted: \(String(describing: error), privacy: .public)")
+        logger.failure("The zone SchemaInit was not deleted", error: error)
       }
       return shareSaved
     }

@@ -57,7 +57,7 @@ struct ChildCover: View {
     do {
       try store.delete(id)
     } catch {
-      Self.logger.error("Delete failed: \(String(describing: error), privacy: .public)")
+      Self.logger.failure("Delete failed", error: error)
     }
   }
 }

@@ -230,7 +230,7 @@ struct RootView: View {
       model.sleepTimers?.requestTimer(for: childID)
       model.nudges?.requestPermission()
     } catch {
-      Self.logger.error("Sleep time failed: \(String(describing: error), privacy: .public)")
+      Self.logger.failure("Sleep time failed", error: error)
     }
   }
 
@@ -239,7 +239,7 @@ struct RootView: View {
     do {
       try store.endSleep(childID: childID, at: fixedNow ?? Date())
     } catch {
-      Self.logger.error("Wake up failed: \(String(describing: error), privacy: .public)")
+      Self.logger.failure("Wake up failed", error: error)
     }
   }
 
@@ -259,8 +259,10 @@ struct RootView: View {
         do {
           try await store.acceptShare(metadata)
           model.pendingJoin = true
+        } catch is CancellationError {
+          model.pendingJoin = false
         } catch {
-          Self.logger.error("Joining the family failed: \(String(describing: error), privacy: .public)")
+          Self.logger.failure("Joining the family failed", error: error)
           model.pendingJoin = false
           inviteAlert = .failedJoin
         }

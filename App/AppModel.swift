@@ -92,8 +92,10 @@ final class AppModel {
         }
       #endif
       return store
+    } catch is CancellationError {
+      return nil
     } catch {
-      Self.logger.error("The family store did not load: \(String(describing: error), privacy: .public)")
+      Self.logger.failure("The family store did not load", error: error)
       phase = .failed
       return nil
     }

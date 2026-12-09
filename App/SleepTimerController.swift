@@ -95,7 +95,7 @@ final class SleepTimerController {
       }
     } catch {
       // Live Activities that are off for the app give no timer and no error.
-      Self.logger.error("The sleep timer was not requested: \(String(describing: error), privacy: .public)")
+      Self.logger.failure("The sleep timer was not requested", error: error)
     }
   }
 
