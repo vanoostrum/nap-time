@@ -22,6 +22,7 @@ RULE_SECTIONS = {
         "A screenshot per entry point.",
         "Keep the Screenshots skip list true.",
         "Python scripts use the standard library.",
+        "One git helper for scripts.",
     ],
 }
 # Each `## In CLAUDE.md` bullet, with a phrase that its CLAUDE.md line holds.
@@ -158,9 +159,11 @@ class FormatTests(unittest.TestCase):
                         self.assertTrue((ROOT / path).exists())
 
     def test_each_rule_cites_a_code_path(self):
-        """No rule only restates an ADR: each cites a path outside docs/adr/ (decision 20)."""
+        """No rule only restates an ADR: each cites a path outside docs/adr/ (decision 20). A lesson cites its PR."""
         for heading in RULE_SECTIONS:
             for bullet in bullets(project_rules(), heading):
+                if LESSON_SOURCE.search(bullet):
+                    continue
                 with self.subTest(rule=bullet[:40]):
                     paths = CODE_PATH.findall(bullet.rsplit(" Source: ", 1)[1])
                     self.assertTrue([path for path in paths if not path.startswith("docs/adr/")])
