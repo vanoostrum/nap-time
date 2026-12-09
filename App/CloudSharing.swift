@@ -56,7 +56,10 @@ final class CloudSharing: NSObject {
       while sheet.presentingViewController != nil {
         do {
           try await Task.sleep(for: .milliseconds(300))
+        } catch is CancellationError {
+          return
         } catch {
+          Self.logger.failure("Waiting for the sharing sheet to close failed", error: error)
           return
         }
       }

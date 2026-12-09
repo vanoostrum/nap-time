@@ -199,11 +199,4 @@ public struct SleepFormValues: Hashable, Sendable {
   public let wokeUp: Date?
   /// The saved type, or `nil` to follow the guess from "Fell asleep".
   public let kind: SleepKind?
-
-  public init(sleepID: Sleep.ID?, fellAsleep: Date, wokeUp: Date?, kind: SleepKind?) {
-    self.sleepID = sleepID
-    self.fellAsleep = fellAsleep
-    self.wokeUp = wokeUp
-    self.kind = kind
-  }
 }

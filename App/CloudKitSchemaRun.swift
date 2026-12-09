@@ -40,12 +40,16 @@
         let records = try await database.modifyRecords(saving: [share], deleting: [])
         _ = try records.saveResults[share.recordID]?.get()
         shareSaved = true
+      } catch is CancellationError {
+        return false
       } catch {
         logger.failure("The share record type was not added", error: error)
       }
       do {
         let zones = try await database.modifyRecordZones(saving: [], deleting: [zone.zoneID])
         try zones.deleteResults[zone.zoneID]?.get()
+      } catch is CancellationError {
+        return shareSaved
       } catch {
         logger.failure("The zone SchemaInit was not deleted", error: error)
       }

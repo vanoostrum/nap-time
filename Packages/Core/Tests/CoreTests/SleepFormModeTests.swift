@@ -64,17 +64,20 @@ import Testing
   func aNewSleepStartsWithTheGivenValues() {
     let values = SleepStartValues.today(now: now, in: amsterdam)
     let form = SleepFormMode.new(values, childID: mila).startValues(now: now, in: amsterdam)
-    #expect(form == SleepFormValues(sleepID: nil, fellAsleep: values.fellAsleep, wokeUp: values.wokeUp, kind: nil))
+    #expect(form.sleepID == nil)
+    #expect(form.fellAsleep == values.fellAsleep)
+    #expect(form.wokeUp == values.wokeUp)
+    #expect(form.kind == nil)
   }
 
   @Test("Editing an ended sleep starts with its saved times and type")
   func editingStartsWithTheSavedSleep() {
     let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00")
     let form = SleepFormMode.edit(lastNight).startValues(now: now, in: amsterdam)
-    #expect(
-      form
-        == SleepFormValues(
-          sleepID: lastNight.id, fellAsleep: lastNight.start, wokeUp: lastNight.end, kind: lastNight.kind))
+    #expect(form.sleepID == lastNight.id)
+    #expect(form.fellAsleep == lastNight.start)
+    #expect(form.wokeUp == lastNight.end)
+    #expect(form.kind == lastNight.kind)
   }
 
   @Test("\"Woke earlier?\" starts with the wake-up at now without its seconds, because the pickers are to the minute")
@@ -91,7 +94,10 @@ import Testing
   func editingTheRunningSleepHasNoWakeUp() {
     let tonight = running(from: "2026-06-21T19:42:00+02:00")
     let form = SleepFormMode.runningStart(tonight).startValues(now: now, in: amsterdam)
-    #expect(form == SleepFormValues(sleepID: tonight.id, fellAsleep: tonight.start, wokeUp: nil, kind: .night))
+    #expect(form.sleepID == tonight.id)
+    #expect(form.fellAsleep == tonight.start)
+    #expect(form.wokeUp == nil)
+    #expect(form.kind == .night)
   }
 
   // MARK: Duration hints
