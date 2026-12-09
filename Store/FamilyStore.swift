@@ -420,7 +420,7 @@ public final class FamilyStore {
 
   static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "FamilyStore")
 
-  var context: NSManagedObjectContext { container.viewContext }
+  private var context: NSManagedObjectContext { container.viewContext }
 
   private static func prepared(_ photo: Data?) async throws -> Data? {
     guard let photo else { return nil }
