@@ -117,7 +117,7 @@ struct SleepFormView: View {
     ZStack {
       Theme.daySkyMid.ignoresSafeArea()
       VStack(spacing: 12) {
-        header
+        FormHeader(title: title, onCancel: onCancel)
         typeField
         fellAsleepField
         wokeUpField
@@ -129,7 +129,11 @@ struct SleepFormView: View {
       .foregroundStyle(Theme.navy)
       .padding(.horizontal, 20)
       if confirmsDelete, let savedSleep {
-        deleteConfirmation(savedSleep)
+        DeleteConfirmation(
+          title: "Delete this sleep?",
+          text: DeleteText.sleep(
+            savedSleep, name: child.name, onlyOnThisPhone: onlyOnThisPhone, now: now, in: timeZone),
+          buttonTitle: "Delete sleep", onDelete: { delete(savedSleep) }, onCancel: { confirmsDelete = false })
       }
     }
     .sheet(item: $picking) { field in timeSheet(field) }
@@ -138,22 +142,6 @@ struct SleepFormView: View {
   }
 
   // MARK: Parts
-
-  private var header: some View {
-    HStack(spacing: 12) {
-      Button("Cancel", action: onCancel)
-        .font(.baloo(19, .bold))
-        .frame(minWidth: 64, alignment: .leading)
-        .accessibilityIdentifier("cancel")
-      Text(title)
-        .font(.baloo(30, .extraBold))
-        .frame(maxWidth: .infinity)
-        .multilineTextAlignment(.center)
-        .accessibilityAddTraits(.isHeader)
-      Color.clear.frame(width: 64, height: 1)
-    }
-    .frame(minHeight: 44)
-  }
 
   private var typeField: some View {
     VStack(alignment: .leading, spacing: 4) {
@@ -257,7 +245,7 @@ struct SleepFormView: View {
       HStack {
         Text(SleepFormTime.text(value, in: timeZone))
         Spacer(minLength: 8)
-        Chevron()
+        Chevron(pointsLeft: false)
           .stroke(Theme.navy, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
           .frame(width: 18, height: 18)
           .accessibilityHidden(true)
@@ -292,55 +280,17 @@ struct SleepFormView: View {
   private var earliest: Date { child.birthDate.date(in: calendar) }
 
   private func timeSheet(_ field: Field) -> some View {
-    VStack(spacing: 0) {
-      HStack {
-        Spacer()
-        Button("Done") {
-          if field == .fellAsleep { start = draft } else { end = draft }
-          picking = nil
-        }
-        .font(.baloo(19, .bold))
-        .foregroundStyle(Theme.navy)
-      }
-      DatePicker(
-        field == .fellAsleep ? "Fell asleep" : "Woke up", selection: $draft, in: earliest...now,
-        displayedComponents: [.date, .hourAndMinute]
-      )
-      .datePickerStyle(.wheel)
-      .labelsHidden()
-    }
-    .padding(20)
-    .environment(\.calendar, calendar)
-    .environment(\.timeZone, timeZone)
-    .environment(\.locale, calendar.locale ?? Locale(identifier: "en_GB"))
-    .presentationDetents([.height(320)])
-  }
-
-  private func deleteConfirmation(_ sleep: Sleep) -> some View {
-    ZStack(alignment: .bottom) {
-      Theme.scrim.ignoresSafeArea()
-      VStack(spacing: 10) {
-        Text("Delete this sleep?")
-          .font(.baloo(26, .extraBold))
-          .accessibilityAddTraits(.isHeader)
-        Text(DeleteText.sleep(sleep, name: child.name, onlyOnThisPhone: onlyOnThisPhone, now: now, in: timeZone))
-          .font(.baloo(17))
-        Button("Delete sleep") { delete(sleep) }
-          .buttonStyle(PrimaryButtonStyle(destructive: true))
-          .padding(.top, 6)
-          .accessibilityIdentifier("confirm-delete")
-        Button("Cancel") { confirmsDelete = false }
-          .font(.baloo(19, .bold))
-          .padding(8)
-          .accessibilityIdentifier("confirm-cancel")
-      }
-      .foregroundStyle(Theme.navy)
-      .multilineTextAlignment(.center)
-      .fixedSize(horizontal: false, vertical: true)
-      .padding(EdgeInsets(top: 22, leading: 20, bottom: 16, trailing: 20))
-      .background(.white, in: RoundedRectangle(cornerRadius: 30))
-      .padding(.horizontal, 12)
-    }
+    WheelSheet(
+      calendar: calendar,
+      onDone: {
+        if field == .fellAsleep { start = draft } else { end = draft }
+        picking = nil
+      },
+      picker: {
+        DatePicker(
+          field == .fellAsleep ? "Fell asleep" : "Woke up", selection: $draft, in: earliest...now,
+          displayedComponents: [.date, .hourAndMinute])
+      })
   }
 
   // MARK: Actions
@@ -361,17 +311,5 @@ struct SleepFormView: View {
       confirmsDelete = false
       errorText = "Nap Time could not delete this. Try again."
     }
-  }
-}
-
-/// The gallery's chevron, in a 24 × 24 box: M9 6l6 6-6 6.
-private struct Chevron: Shape {
-  func path(in rect: CGRect) -> Path {
-    let scale = rect.width / 24
-    var path = Path()
-    path.move(to: CGPoint(x: rect.minX + 9 * scale, y: rect.minY + 6 * scale))
-    path.addLine(to: CGPoint(x: rect.minX + 15 * scale, y: rect.minY + 12 * scale))
-    path.addLine(to: CGPoint(x: rect.minX + 9 * scale, y: rect.minY + 18 * scale))
-    return path
   }
 }

@@ -67,8 +67,18 @@ import Testing
     let rows = Timeline.rows(of: week, sleeps: [], now: date(sundayEvening), in: amsterdam)
     #expect(rows.map(\.sleepDay) == week.days)
     #expect(rows[0].accessibilityLabel == "Monday 2 Nov details")
-    #expect(rows[0].dayName == "Mon")
     #expect(rows[0].segments.isEmpty)
+  }
+
+  @Test("Each sleep day of a week has the short name of its weekday, Monday first")
+  func eachSleepDayHasAShortDayName() {
+    let week = Week(containing: tuesday)
+    #expect(week.days.map(\.shortDayName) == ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
+  }
+
+  @Test("The judgements list in range first, then too little, then too much")
+  func theJudgementsListInRangeFirst() {
+    #expect(WeekStats.Judgement.allCases == [.inRange, .tooLittle, .tooMuch])
   }
 
   @Test func theCurrentWeekHasRowsUpToTheCurrentSleepDay() {
@@ -91,7 +101,8 @@ import Testing
     #expect(sheet.hasEnded)
     #expect(sheet.items.map(\.sleep) == [night, nap])
     #expect(sheet.items.map(\.kindName) == ["Night", "Nap"])
-    #expect(sheet.items.map(\.times) == ["20:54 → 06:12", "13:30 → 14:24"])
+    #expect(sheet.items.map(\.startTime) == ["20:54", "13:30"])
+    #expect(sheet.items.map(\.endTime) == ["06:12", "14:24"])
     #expect(sheet.items.map(\.duration) == ["9 h 18 m", "54 m"])
     #expect(sheet.items.map(\.editLabel) == ["Edit night", "Edit nap"])
   }
@@ -115,7 +126,8 @@ import Testing
     let nap = ended("2026-11-03T17:30:00+01:00", "2026-11-03T18:30:00+01:00")
     let now = date(sundayEvening)
     let earlier = DaySheet(sleepDay: tuesday, sleeps: [nap], birthDate: mila, now: now, in: amsterdam)
-    #expect(earlier.items.map(\.times) == ["17:30 → 18:30"])
+    #expect(earlier.items.map(\.startTime) == ["17:30"])
+    #expect(earlier.items.map(\.endTime) == ["18:30"])
     #expect(earlier.items.map(\.duration) == ["1 h 00 m"])
     #expect(earlier.summary == "1 h 00 m slept in total")
     let later = DaySheet(sleepDay: wednesday, sleeps: [nap], birthDate: mila, now: now, in: amsterdam)
@@ -195,7 +207,8 @@ import Testing
       sleepDay: SleepDay(named: day(2026, 6, 22)), sleeps: [running], birthDate: mila,
       now: date("2026-06-21T21:56:00+02:00"), in: amsterdam)
     #expect(sheet.title == "Monday 22 Jun")
-    #expect(sheet.items.map(\.times) == ["19:42 → now"])
+    #expect(sheet.items.map(\.startTime) == ["19:42"])
+    #expect(sheet.items.map(\.endTime) == ["now"])
     #expect(sheet.items.map(\.duration) == ["2 h 14 m"])
     #expect(sheet.summary == "2 h 14 m slept so far")
     #expect(sheet.pill == .soFar)

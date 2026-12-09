@@ -168,33 +168,9 @@ struct RootView: View {
         onAdded: { model.select($0) },
         onDone: { self.cover = nil })
     case .addAnother:
-      ChildFormView(
-        kind: .another, today: today, calendar: calendar,
-        onSave: { name, birthDate, photo in
-          let child = try await store.add(name: name, birthDate: birthDate, photo: photo)
-          model.select(child.id)
-          self.cover = nil
-        },
-        onCancel: { self.cover = nil })
+      childCover(.add, store: store)
     case .edit(let id):
-      if let index = store.children.firstIndex(where: { $0.id == id }) {
-        ChildFormView(
-          kind: .edit(store.children[index], index: index), today: today, calendar: calendar,
-          onlyOnThisPhone: store.onlyOnThisPhone.contains(id),
-          onSave: { name, birthDate, photo in
-            try await store.update(id, name: name, birthDate: birthDate, newPhoto: photo)
-            self.cover = nil
-          },
-          onCancel: { self.cover = nil },
-          onDelete: {
-            self.cover = nil
-            do {
-              try store.delete(id)
-            } catch {
-              Self.logger.error("Delete failed: \(String(describing: error), privacy: .public)")
-            }
-          })
-      }
+      childCover(.edit(id), store: store)
     case .sleep(let mode):
       if let child = store.children.first(where: { $0.id == mode.childID }) {
         SleepFormView(
@@ -211,6 +187,14 @@ struct RootView: View {
             self.cover = nil
           })
       }
+    }
+  }
+
+  /// "+" adds a child, a touch and hold on an avatar edits one. An added child shows on the home screen.
+  private func childCover(_ kind: ChildCover.Kind, store: FamilyStore) -> some View {
+    ChildCover(store: store, kind: kind, today: today, calendar: calendar) { outcome in
+      if case .added(let id) = outcome { model.select(id) }
+      cover = nil
     }
   }
 

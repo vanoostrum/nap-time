@@ -174,9 +174,7 @@ struct ChartsView: View {
         .buttonStyle(PrimaryButtonStyle())
         .padding(.bottom, 6)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
-    .background(RoundedRectangle(cornerRadius: 30).fill(.white))
+    .card()
   }
 
   /// "Add a sleep" and "Add a sleep from earlier": from now on the current week,
@@ -234,9 +232,7 @@ private struct WhatToTryCard: View {
           .padding(.bottom, 6)
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
-    .background(RoundedRectangle(cornerRadius: 30).fill(.white))
+    .card()
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("what-to-try")
   }
@@ -276,7 +272,6 @@ private struct HoursPerDay: View {
 
   private static let chartHeight: CGFloat = 150
   private static let pointsPerHour = chartHeight / 16
-  private static let dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
@@ -295,14 +290,13 @@ private struct HoursPerDay: View {
       }
       .frame(height: Self.chartHeight, alignment: .bottom)
       HStack(spacing: 10) {
-        ForEach(Self.dayNames, id: \.self) { name in
-          Text(name).font(.baloo(14, .bold)).frame(maxWidth: .infinity)
+        ForEach(stats.days, id: \.sleepDay) { day in
+          Text(day.sleepDay.shortDayName).font(.baloo(14, .bold)).frame(maxWidth: .infinity)
         }
       }
       legend
     }
-    .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
-    .background(RoundedRectangle(cornerRadius: 30).fill(.white))
+    .card()
   }
 
   @ViewBuilder private func bar(_ day: WeekStats.Day) -> some View {
@@ -317,7 +311,7 @@ private struct HoursPerDay: View {
       } label: {
         Group {
           if let judgement = day.judgement {
-            shape.fill(Self.color(judgement))
+            shape.fill(judgement.color)
           } else {
             Stripes().clipShape(shape).overlay(shape.strokeBorder(Theme.soFar, lineWidth: 2))
           }
@@ -327,16 +321,16 @@ private struct HoursPerDay: View {
       }
       .buttonStyle(.plain)
       .accessibilityLabel(day.accessibilityLabel)
-      .accessibilityValue(Self.value(day.judgement))
+      .accessibilityValue(day.judgement?.text ?? "so far")
       .accessibilityIdentifier("bar")
     }
   }
 
   private var legend: some View {
     HStack(spacing: 14) {
-      legendItem("in range") { RoundedRectangle(cornerRadius: 4).fill(Theme.inRange) }
-      legendItem("too little") { RoundedRectangle(cornerRadius: 4).fill(Theme.tooLittle) }
-      legendItem("too much") { RoundedRectangle(cornerRadius: 4).fill(Theme.tooMuch) }
+      ForEach(WeekStats.Judgement.allCases, id: \.self) { judgement in
+        legendItem(judgement.text) { RoundedRectangle(cornerRadius: 4).fill(judgement.color) }
+      }
       if stats.days.contains(where: { $0.state == .soFar }) {
         legendItem("so far") {
           RoundedRectangle(cornerRadius: 4).fill(.white)
@@ -350,23 +344,6 @@ private struct HoursPerDay: View {
     HStack(spacing: 5) {
       swatch().frame(width: 12, height: 12)
       Text(text).font(.baloo(13))
-    }
-  }
-
-  static func color(_ judgement: WeekStats.Judgement) -> Color {
-    switch judgement {
-    case .inRange: Theme.inRange
-    case .tooLittle: Theme.tooLittle
-    case .tooMuch: Theme.tooMuch
-    }
-  }
-
-  private static func value(_ judgement: WeekStats.Judgement?) -> String {
-    switch judgement {
-    case .inRange: "in range"
-    case .tooLittle: "too little"
-    case .tooMuch: "too much"
-    case nil: "so far"
     }
   }
 }
@@ -394,23 +371,6 @@ private struct Stripes: View {
   }
 }
 
-/// The chevron of the week arrows, in a 24 × 24 box: "M15 6l-6 6 6 6", or its mirror.
-private struct Chevron: Shape {
-  let pointsLeft: Bool
-
-  func path(in rect: CGRect) -> Path {
-    let scale = rect.width / 24
-    func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-      CGPoint(x: rect.minX + (pointsLeft ? x : 24 - x) * scale, y: rect.minY + y * scale)
-    }
-    var path = Path()
-    path.move(to: point(15, 6))
-    path.addLine(to: point(9, 12))
-    path.addLine(to: point(15, 18))
-    return path
-  }
-}
-
 /// The timeline "When <name> slept": a row per sleep day on a fixed scale of 24 clock hours from 18:00.
 /// A tap on a row opens the day sheet of that day, also for a day with no sleeps.
 private struct TimelineCard: View {
@@ -428,7 +388,7 @@ private struct TimelineCard: View {
           onTap(row.sleepDay)
         } label: {
           HStack(spacing: 8) {
-            Text(row.dayName).font(.baloo(14, .bold)).frame(width: 32, alignment: .leading)
+            Text(row.sleepDay.shortDayName).font(.baloo(14, .bold)).frame(width: 32, alignment: .leading)
             track(row.segments)
           }
           .contentShape(Rectangle())
@@ -447,9 +407,7 @@ private struct TimelineCard: View {
       .padding(.leading, 40)
       .accessibilityHidden(true)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
-    .background(RoundedRectangle(cornerRadius: 30).fill(.white))
+    .card()
   }
 
   private func track(_ segments: [TimelineSegment]) -> some View {
@@ -523,7 +481,7 @@ private struct DaySheetView: View {
       Circle().fill(item.sleep.kind == .night ? Theme.navy : Theme.nap).frame(width: 14, height: 14)
       VStack(alignment: .leading, spacing: 0) {
         Text(item.kindName).balooLine(17, .extraBold, lineHeight: 20)
-        times(item.times).balooLine(20, .bold, lineHeight: 23)
+        times(item).balooLine(20, .bold, lineHeight: 23)
       }
       Spacer(minLength: 4)
       Text(item.duration).font(.baloo(17, .bold))
@@ -546,11 +504,9 @@ private struct DaySheetView: View {
 }
 
 /// "20:54 → 06:12" with a bold arrow: Baloo 2 has no "→", and the fallback glyph is thin.
-private func times(_ text: String) -> Text {
-  let parts = text.components(separatedBy: " → ")
-  guard parts.count == 2 else { return Text(text) }
+private func times(_ item: DaySheet.Item) -> Text {
   let arrow = Text("→").font(.system(size: 18, weight: .black))
-  return Text("\(parts[0]) \(arrow) \(parts[1])")
+  return Text("\(item.startTime) \(arrow) \(item.endTime)")
 }
 
 /// The pill in the sheet head: the verdict in the colour of its bar, or a pale "So far".
@@ -562,9 +518,7 @@ private struct Pill: View {
   var body: some View {
     let (text, fill): (String, Color) =
       switch pill {
-      case .judgement(.inRange): ("In range", Theme.inRange)
-      case .judgement(.tooLittle): ("Too little", Theme.tooLittle)
-      case .judgement(.tooMuch): ("Too much", Theme.tooMuch)
+      case .judgement(let judgement): (judgement.title, judgement.color)
       case .soFar: ("So far", .white)
       }
     return Text(text)
@@ -593,10 +547,7 @@ private struct DashedButtonStyle: ButtonStyle {
 /// The pencil of the edit buttons, in a 24 × 24 box: "M4 20h4L19 9l-4-4L4 16v4z".
 private struct Pencil: Shape {
   func path(in rect: CGRect) -> Path {
-    let scale = rect.width / 24
-    func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-      CGPoint(x: rect.minX + x * scale, y: rect.minY + y * scale)
-    }
+    let point = rect.galleryPoint
     var path = Path()
     path.move(to: point(4, 20))
     path.addLine(to: point(8, 20))
@@ -606,4 +557,36 @@ private struct Pencil: Shape {
     path.closeSubpath()
     return path
   }
+}
+
+extension View {
+  /// The white card of the Charts screen, from `.card` in `design/gallery.css`.
+  fileprivate func card() -> some View {
+    frame(maxWidth: .infinity, alignment: .leading)
+      .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
+      .background(RoundedRectangle(cornerRadius: 30).fill(.white))
+  }
+}
+
+extension WeekStats.Judgement {
+  /// The colour of the bar, the legend swatch, and the pill.
+  fileprivate var color: Color {
+    switch self {
+    case .inRange: Theme.inRange
+    case .tooLittle: Theme.tooLittle
+    case .tooMuch: Theme.tooMuch
+    }
+  }
+
+  /// "in range", for the legend and the bar's value.
+  fileprivate var text: String {
+    switch self {
+    case .inRange: "in range"
+    case .tooLittle: "too little"
+    case .tooMuch: "too much"
+    }
+  }
+
+  /// "In range", for the pill.
+  fileprivate var title: String { text.prefix(1).uppercased() + text.dropFirst() }
 }

@@ -27,6 +27,13 @@ struct SettingsView: View {
       case .edit(let id): id.uuidString
       }
     }
+
+    var kind: ChildCover.Kind {
+      switch self {
+      case .add: .add
+      case .edit(let id): .edit(id)
+      }
+    }
   }
 
   private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "Settings")
@@ -186,37 +193,15 @@ struct SettingsView: View {
     .background(RoundedRectangle(cornerRadius: 24).fill(.white))
   }
 
-  @ViewBuilder private func coverView(_ cover: Cover) -> some View {
-    switch cover {
-    case .add:
-      ChildFormView(
-        kind: .another, today: today, calendar: calendar,
-        onSave: { name, birthDate, photo in
-          let child = try await store.add(name: name, birthDate: birthDate, photo: photo)
-          onAdded(child.id)
-          self.cover = nil
-        },
-        onCancel: { self.cover = nil })
-    case .edit(let id):
-      if let index = store.children.firstIndex(where: { $0.id == id }) {
-        ChildFormView(
-          kind: .edit(store.children[index], index: index), today: today, calendar: calendar,
-          onlyOnThisPhone: store.onlyOnThisPhone.contains(id),
-          onSave: { name, birthDate, photo in
-            try await store.update(id, name: name, birthDate: birthDate, newPhoto: photo)
-            self.cover = nil
-          },
-          onCancel: { self.cover = nil },
-          onDelete: {
-            self.cover = nil
-            // Deleting the last child closes Settings, and the app opens "Add your child".
-            if store.children.count == 1 { onDone() }
-            do {
-              try store.delete(id)
-            } catch {
-              Self.logger.error("Delete failed: \(String(describing: error), privacy: .public)")
-            }
-          })
+  /// An added child shows on the home screen. Deleting the last child closes Settings, and the app opens
+  /// "Add your child".
+  private func coverView(_ cover: Cover) -> some View {
+    ChildCover(store: store, kind: cover.kind, today: today, calendar: calendar) { outcome in
+      self.cover = nil
+      switch outcome {
+      case .added(let id): onAdded(id)
+      case .deleted(wasLast: true): onDone()
+      case .cancelled, .saved, .deleted(wasLast: false): break
       }
     }
   }

@@ -331,13 +331,13 @@ private struct SunIcon: Shape {
   ]
 
   func path(in rect: CGRect) -> Path {
-    let scale = rect.width / 24
-    func point(_ p: CGPoint) -> CGPoint { CGPoint(x: rect.minX + p.x * scale, y: rect.minY + p.y * scale) }
+    let corner = rect.galleryPoint(8, 8)
+    let side = rect.width / 24 * 8
     var path = Path()
-    path.addEllipse(in: CGRect(x: rect.minX + 8 * scale, y: rect.minY + 8 * scale, width: 8 * scale, height: 8 * scale))
+    path.addEllipse(in: CGRect(x: corner.x, y: corner.y, width: side, height: side))
     for (start, end) in Self.rays {
-      path.move(to: point(start))
-      path.addLine(to: point(end))
+      path.move(to: rect.galleryPoint(start.x, start.y))
+      path.addLine(to: rect.galleryPoint(end.x, end.y))
     }
     return path
   }
