@@ -6,13 +6,13 @@ import UniformTypeIdentifiers
 ///
 /// A photo of `maxPixelSize` or smaller on its long side is kept as it is, with its own bytes and format.
 /// A larger photo is scaled to `maxPixelSize` on its long side, with the same aspect ratio, and encoded as JPEG.
-public enum ChildPhoto {
-  public static let maxPixelSize = 1024
+enum ChildPhoto {
+  static let maxPixelSize = 1024
 
   /// The image data to store for picked image data. Runs off the main actor, because a large photo,
   /// such as 48 megapixels, takes a while to scale.
   @concurrent
-  public static func prepared(_ data: Data) async throws(FamilyStoreError) -> Data {
+  static func prepared(_ data: Data) async throws(FamilyStoreError) -> Data {
     guard let source = CGImageSourceCreateWithData(data as CFData, nil),
       let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
       let width = properties[kCGImagePropertyPixelWidth] as? Int,

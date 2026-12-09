@@ -4,6 +4,7 @@ import CoreData
 import Foundation
 import OSLog
 import Observation
+import Synchronization
 
 /// The family store: Core Data with `NSPersistentCloudKitContainer`, in the App Group container.
 ///
@@ -17,9 +18,9 @@ import Observation
 public final class FamilyStore {
   public nonisolated static let appGroupIdentifier = "group.nl.clearblocks.naptime"
   public nonisolated static let cloudKitContainerIdentifier = "iCloud.nl.clearblocks.naptime"
-  public nonisolated static let modelName = "NapTime"
-  public nonisolated static let storeFileName = "NapTime.sqlite"
-  public nonisolated static let sharedStoreFileName = "NapTime-shared.sqlite"
+  nonisolated static let modelName = "NapTime"
+  nonisolated static let storeFileName = "NapTime.sqlite"
+  nonisolated static let sharedStoreFileName = "NapTime-shared.sqlite"
   /// The title of the family share in the iCloud sharing sheet.
   public nonisolated static let shareTitle = "Nap Time family"
 
@@ -52,14 +53,15 @@ public final class FamilyStore {
 
   /// The app clock: the real time in the normal mode, `TestEnvironment.now` in test mode.
   @ObservationIgnored private let now: () -> Date
-  @ObservationIgnored let shareMoving: any ShareMoving
+  /// The sharing seam: `CloudKitShareMoving` in the normal mode, none in test mode.
+  @ObservationIgnored let shareMoving: (any ShareMoving)?
   /// The latest run of `processStoreChange`. Each run waits for the run before it.
   @ObservationIgnored private var run: Task<Void, Never>?
   @ObservationIgnored private var observers: [any NSObjectProtocol] = []
 
   private init(
     container: NSPersistentCloudKitContainer, privateStore: NSPersistentStore, sharedStore: NSPersistentStore,
-    mode: AppMode, shareMoving: any ShareMoving
+    mode: AppMode, shareMoving: (any ShareMoving)?
   ) {
     self.container = container
     self.privateStore = privateStore
@@ -80,7 +82,7 @@ public final class FamilyStore {
   /// - The normal mode: `NapTime.sqlite` and `NapTime-shared.sqlite` under `appGroupContainerURL`, synced to the
   ///   CloudKit container, the second with `databaseScope = .shared`. Both track history and post remote changes.
   ///   Throws `FamilyStoreError.noAppGroupContainer` when the URL is `nil`.
-  public nonisolated static func storeDescriptions(
+  nonisolated static func storeDescriptions(
     for mode: AppMode,
     appGroupContainerURL: URL?
   ) throws(FamilyStoreError) -> [NSPersistentStoreDescription] {
@@ -121,7 +123,8 @@ public final class FamilyStore {
     try await load(mode, appGroupContainerURL: appGroupContainerURL, seedPhoto: seedPhoto, shareMoving: nil)
   }
 
-  /// `load`, with a sharing seam for the store tests. `nil` uses the seam of the mode.
+  /// `load`, with a sharing seam for the store tests. `nil` uses `CloudKitShareMoving` in the normal mode and no seam
+  /// in test mode.
   static func load(
     _ mode: AppMode, appGroupContainerURL: URL?, seedPhoto: (SeedChild) -> Data?, shareMoving: (any ShareMoving)?
   ) async throws -> FamilyStore {
@@ -143,10 +146,9 @@ public final class FamilyStore {
     container.viewContext.automaticallyMergesChangesFromParent = true
     container.viewContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
 
-    let seam: any ShareMoving =
+    let seam =
       shareMoving
-      ?? (mode.isCloudKitEnabled
-        ? CloudKitShareMoving(container: container, privateStore: privateStore) : EverythingInShare())
+      ?? (mode.isCloudKitEnabled ? CloudKitShareMoving(container: container, privateStore: privateStore) : nil)
     let store = FamilyStore(
       container: container, privateStore: privateStore, sharedStore: sharedStore, mode: mode, shareMoving: seam)
     if case .test(let environment) = mode {
@@ -240,9 +242,7 @@ public final class FamilyStore {
       throw FamilyStoreError.sleepRefused(problem)
     }
     if let saved = try sleepObject(sleep.id) {
-      saved.setValue(sleep.start, forKey: SleepKey.start)
-      saved.setValue(sleep.end, forKey: SleepKey.end)
-      saved.setValue(sleep.kind.rawValue, forKey: SleepKey.kind)
+      Self.write(start: sleep.start, end: sleep.end, kind: sleep.kind, to: saved)
     } else {
       try insertSleep(
         id: sleep.id, child: try childObject(sleep.childID), start: sleep.start, end: sleep.end, kind: sleep.kind)
@@ -258,7 +258,7 @@ public final class FamilyStore {
   }
 
   /// The sleep is in the private store while the phone is `joined`, so it is only on this phone.
-  public func isOnlyOnThisPhone(sleepID: Sleep.ID) -> Bool {
+  func isOnlyOnThisPhone(sleepID: Sleep.ID) -> Bool {
     guard sharing.isJoined, let object = try? sleepObject(sleepID) else { return false }
     return object.objectID.persistentStore == privateStore
   }
@@ -306,8 +306,7 @@ public final class FamilyStore {
     do {
       for merge in merges {
         guard let kept = try sleepObject(merge.kept.id) else { continue }
-        kept.setValue(merge.kept.start, forKey: SleepKey.start)
-        kept.setValue(merge.kept.end, forKey: SleepKey.end)
+        Self.write(start: merge.kept.start, end: merge.kept.end, kind: merge.kept.kind, to: kept)
         for id in merge.deleted {
           if let object = try sleepObject(id) { context.delete(object) }
         }
@@ -346,16 +345,14 @@ public final class FamilyStore {
       let object = NSEntityDescription.insertNewObject(forEntityName: SleepKey.entity, into: background)
       if let store = childID.persistentStore { background.assign(object, to: store) }
       object.setValue(sleep.id, forKey: Key.identifier)
-      object.setValue(sleep.start, forKey: SleepKey.start)
-      object.setValue(sleep.end, forKey: SleepKey.end)
-      object.setValue(sleep.kind.rawValue, forKey: SleepKey.kind)
+      Self.write(start: sleep.start, end: sleep.end, kind: sleep.kind, to: object)
       object.setValue(child, forKey: SleepKey.child)
       try background.save()
     }
   }
 
   /// Adds the children and sleeps of a seed with no rules, so a seed can hold overlapping sleeps. On a `joined`
-  /// phone the family children go into the shared store. With a share, they start in the share.
+  /// phone the family children go into the shared store.
   private func add(_ seed: Seed, photo: (SeedChild) -> Data?) async throws {
     let start = Date(timeIntervalSince1970: 0)
     var objects: [NSManagedObject] = []
@@ -369,19 +366,12 @@ public final class FamilyStore {
           id: UUID(), name: child.name, birthDate: child.birthDate, photo: stored,
           addedAt: start.addingTimeInterval(TimeInterval(index)), into: store))
     }
-    var ids = objects.compactMap { $0.value(forKey: Key.identifier) as? UUID }
     for sleep in seed.sleeps {
-      let id = UUID()
       try insertSleep(
-        id: id, child: objects[sleep.childIndex], in: stores[sleep.childIndex], start: sleep.start, end: sleep.end,
-        kind: sleep.kind)
-      ids.append(id)
+        id: UUID(), child: objects[sleep.childIndex], in: stores[sleep.childIndex], start: sleep.start,
+        end: sleep.end, kind: sleep.kind)
     }
     if context.hasChanges { try context.save() }
-    switch seed.sharing {
-    case .shared, .invited: shareMoving.seedInShare(ids)
-    case .notShared, .joined, .noICloud: break
-    }
     reload()
   }
 
@@ -424,9 +414,7 @@ public final class FamilyStore {
     let object = NSManagedObject(entity: try entity(SleepKey.entity), insertInto: context)
     context.assign(object, to: store ?? child.objectID.persistentStore ?? privateStore)
     object.setValue(id, forKey: Key.identifier)
-    object.setValue(start, forKey: SleepKey.start)
-    object.setValue(end, forKey: SleepKey.end)
-    object.setValue(kind.rawValue, forKey: SleepKey.kind)
+    Self.write(start: start, end: end, kind: kind, to: object)
     object.setValue(child, forKey: SleepKey.child)
   }
 
@@ -503,26 +491,29 @@ public final class FamilyStore {
 }
 
 /// Counts the calls of `loadPersistentStores`, which calls back once per store, maybe on another thread.
-private final class LoadCalls: @unchecked Sendable {
+private final class LoadCalls: Sendable {
   enum Result {
     case wait
     case done((any Error)?)
   }
 
-  private let lock = NSLock()
+  private struct State {
+    var calls = 0
+    var error: (any Error)?
+  }
+
   private let count: Int
-  private var calls = 0
-  private var error: (any Error)?
+  private let state = Mutex(State())
 
   init(count: Int) {
     self.count = count
   }
 
   func record(_ error: (any Error)?) -> Result {
-    lock.withLock {
-      calls += 1
-      if self.error == nil { self.error = error }
-      return calls == count ? .done(self.error) : .wait
+    state.withLock { state in
+      state.calls += 1
+      if state.error == nil { state.error = error }
+      return state.calls == count ? .done(state.error) : .wait
     }
   }
 }

@@ -13,11 +13,7 @@ extension FamilyStore {
     if let owned = try container.fetchShares(in: privateStore).first { return owned }
     guard !sharing.isJoined else { throw FamilyStoreError.noShare }
     let objects = try fetchObjects(Key.entity, in: privateStore)
-    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-      container.share(objects, to: nil) { _, _, _, error in
-        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-      }
-    }
+    _ = try await container.share(objects, to: nil)
     guard let made = try container.fetchShares(in: privateStore).first else { throw FamilyStoreError.noShare }
     made[CKShare.SystemFieldKey.title] = Self.shareTitle
     made.publicPermission = .none
@@ -27,11 +23,7 @@ extension FamilyStore {
   /// Joins the family of an opened invite: accepts the share into the shared store, then updates `sharing`.
   public func acceptShare(_ metadata: CKShare.Metadata) async throws {
     guard mode.isCloudKitEnabled else { throw FamilyStoreError.sharingNeedsCloudKit }
-    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-      container.acceptShareInvitations(from: [metadata], into: sharedStore) { _, error in
-        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-      }
-    }
+    _ = try await container.acceptShareInvitations(from: [metadata], into: sharedStore)
     await processStoreChange()
     onSave?()
   }
@@ -40,11 +32,7 @@ extension FamilyStore {
   public func persistUpdatedShare(_ share: CKShare) async {
     let store = sharing.isJoined ? sharedStore : privateStore
     do {
-      try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-        container.persistUpdatedShare(share, in: store) { _, error in
-          if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-        }
-      }
+      _ = try await container.persistUpdatedShare(share, in: store)
     } catch {
       Self.logger.error("Saving the share failed: \(String(describing: error), privacy: .public)")
     }
@@ -56,11 +44,7 @@ extension FamilyStore {
   public func didStopSharing() async {
     if sharing.isJoined, let share = try? container.fetchShares(in: sharedStore).first {
       do {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-          container.purgeObjectsAndRecordsInZone(with: share.recordID.zoneID, in: sharedStore) { _, error in
-            if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-          }
-        }
+        _ = try await container.purgeObjectsAndRecordsInZone(with: share.recordID.zoneID, in: sharedStore)
       } catch {
         Self.logger.error("Leaving the family failed: \(String(describing: error), privacy: .public)")
       }
@@ -71,10 +55,11 @@ extension FamilyStore {
   /// While this phone owns a share, moves every child and sleep that is not in the share yet into it. A move that
   /// fails waits for the next store change.
   func moveIntoShare() async {
-    guard !sharing.isJoined, shareMoving.hasShare else { return }
+    guard let shareMoving, !sharing.isJoined else { return }
     do {
-      let objects = (try fetchObjects(Key.entity, in: privateStore) + fetchObjects(SleepKey.entity, in: privateStore))
-        .filter { !shareMoving.isInShare($0) }
+      guard try shareMoving.hasShare else { return }
+      let objects = try (fetchObjects(Key.entity, in: privateStore) + fetchObjects(SleepKey.entity, in: privateStore))
+        .filter { try !shareMoving.isInShare($0) }
       guard !objects.isEmpty else { return }
       try await shareMoving.moveIntoShare(objects)
       reload()
@@ -86,7 +71,7 @@ extension FamilyStore {
 
   /// `sharing` from the shares in both stores and the iCloud account.
   func refreshSharing() async {
-    let hasAccount = await Self.hasICloudAccount()
+    let hasAccount = (try? await Self.hasICloudAccount()) ?? false
     let share =
       (try? container.fetchShares(in: sharedStore).first) ?? (try? container.fetchShares(in: privateStore).first)
     let facts = ShareFacts(hasICloudAccount: hasAccount, share: share.map(Self.facts(of:)))
@@ -109,11 +94,7 @@ extension FamilyStore {
       participants: participants)
   }
 
-  private static func hasICloudAccount() async -> Bool {
-    await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-      CKContainer(identifier: cloudKitContainerIdentifier).accountStatus { status, _ in
-        continuation.resume(returning: status == .available)
-      }
-    }
+  private static func hasICloudAccount() async throws -> Bool {
+    try await CKContainer(identifier: cloudKitContainerIdentifier).accountStatus() == .available
   }
 }

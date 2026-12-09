@@ -133,7 +133,8 @@ import Testing
   @Test @MainActor func aSleepThatFailedToMoveIntoTheShareMovesOnTheNextStoreChange() async throws {
     let seam = RecordingShareMoving(failures: 1)
     let store = try await load(.shared, shareMoving: seam)
-    #expect(seam.attempts == 0, "The seed starts in the share")
+    #expect(seam.attempts == 0, "The seed loads with no move")
+    seam.share(everythingIn: store)
     let mila = try named("Mila", in: store)
 
     try store.startSleep(childID: mila.id, at: date("2026-06-21T09:00:00+02:00"), kind: .nap)
@@ -149,6 +150,7 @@ import Testing
   @Test @MainActor func onTheOwnerPhoneANewChildMovesIntoTheShare() async throws {
     let seam = RecordingShareMoving(failures: 0)
     let store = try await load(.shared, shareMoving: seam)
+    seam.share(everythingIn: store)
 
     let kai = try await store.add(name: "Kai", birthDate: day(2025, 1, 2), photo: nil)
     await store.processStoreChange()
@@ -200,10 +202,10 @@ import Testing
   }
 }
 
-/// A sharing seam that records the moved ids and can fail.
+/// A sharing seam that records the moved ids and can fail. It starts with no share.
 @MainActor
 final class RecordingShareMoving: ShareMoving {
-  var hasShare = true
+  var hasShare = false
   private(set) var attempts = 0
   private(set) var moved: [UUID] = []
   private var inShare: Set<UUID> = []
@@ -231,7 +233,9 @@ final class RecordingShareMoving: ShareMoving {
     inShare.formUnion(ids)
   }
 
-  func seedInShare(_ ids: [UUID]) {
-    inShare.formUnion(ids)
+  /// The phone owns a share, and every child and sleep of the store is in it, as after the seed of a share.
+  func share(everythingIn store: FamilyStore) {
+    inShare.formUnion(store.children.map(\.id) + store.sleeps.map(\.id))
+    hasShare = true
   }
 }

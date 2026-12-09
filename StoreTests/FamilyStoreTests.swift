@@ -442,6 +442,7 @@ import UniformTypeIdentifiers
   @Test @MainActor func moveIntoShareCallsOnSaveOnce() async throws {
     let seam = RecordingShareMoving(failures: 1)
     let store = try await load(.shared, shareMoving: seam)
+    seam.share(everythingIn: store)
     var calls = 0
     store.onSave = { calls += 1 }
     let mila = try #require(store.children.first { $0.name == "Mila" })

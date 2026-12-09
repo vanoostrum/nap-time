@@ -48,6 +48,13 @@ extension FamilyStore {
       id: id, childID: childID, start: start, end: object.value(forKey: SleepKey.end) as? Date, kind: kind)
   }
 
+  /// Writes the fields of a sleep, but not its id and its child. The one place that writes them.
+  nonisolated static func write(start: Date, end: Date?, kind: SleepKind, to object: NSManagedObject) {
+    object.setValue(start, forKey: SleepKey.start)
+    object.setValue(end, forKey: SleepKey.end)
+    object.setValue(kind.rawValue, forKey: SleepKey.kind)
+  }
+
   func write(name: String, birthDate: BirthDate, to object: NSManagedObject) {
     object.setValue(name, forKey: Key.name)
     object.setValue(Int32(birthDate.year), forKey: Key.birthYear)
