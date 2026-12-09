@@ -129,7 +129,7 @@ struct RootView: View {
             ChartsView(
               child: child, sleeps: store.sleeps(of: child.id), now: now, timeZone: calendar.timeZone,
               onAddSleep: { cover = .sleep(.new($0, childID: child.id)) },
-              onEditSleep: { cover = .sleep($0.isRunning ? .runningStart($0) : .edit($0)) },
+              onEditSleep: { cover = .sleep(.editing($0)) },
               onTab: { model.tab = $0 }
             )
             // A new child opens Charts on the opening week again.
@@ -146,7 +146,13 @@ struct RootView: View {
               onEdit: { cover = .edit($0) },
               onSleep: { if let selected { startSleep(selected, store: store) } },
               onWake: { if let selected { endSleep(selected, store: store) } },
-              onSleepLink: { if let selected { openSleepLink(selected, store: store, now: now) } },
+              onSleepLink: {
+                if let selected {
+                  cover = .sleep(
+                    .sleepLink(
+                      childID: selected, childSleeps: store.sleeps(of: selected), now: now, in: calendar.timeZone))
+                }
+              },
               onStatusLine: selected.flatMap { statusLineAction($0, store: store) },
               onTab: { model.tab = $0 },
               onSettings: { cover = .settings }
@@ -198,21 +204,10 @@ struct RootView: View {
     }
   }
 
-  /// "Add a sleep from earlier" while the child is awake, "Woke earlier? Set the time" while a sleep runs.
-  private func openSleepLink(_ childID: Child.ID, store: FamilyStore, now: Date) {
-    if let running = store.sleeps(of: childID).first(where: \.isRunning) {
-      cover = .sleep(.wokeEarlier(running))
-    } else {
-      cover = .sleep(.new(SleepStartValues.today(now: now, in: calendar.timeZone), childID: childID))
-    }
-  }
-
   /// The status line opens the running sleep, or else the child's last sleep. With no sleeps it does nothing.
   private func statusLineAction(_ childID: Child.ID, store: FamilyStore) -> (() -> Void)? {
-    guard let last = store.sleeps(of: childID).first(where: \.isRunning) ?? store.sleeps(of: childID).first else {
-      return nil
-    }
-    return { cover = .sleep(last.isRunning ? .runningStart(last) : .edit(last)) }
+    guard let mode = SleepFormMode.statusLine(childSleeps: store.sleeps(of: childID)) else { return nil }
+    return { cover = .sleep(mode) }
   }
 
   /// "Sleep time" or "Nap time": starts a running sleep now, a night or a nap by the time of day, and requests its sleep timer.

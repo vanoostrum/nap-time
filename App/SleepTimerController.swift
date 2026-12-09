@@ -27,10 +27,11 @@ final class SleepTimerController {
   /// "Sleep time" or "Nap time": requests the timer of the child's running sleep. It requests none when the child already has a
   /// pending or showing timer for that sleep, so a double tap gives one timer.
   func requestTimer(for childID: Child.ID) {
-    guard isEnabled, let sleep = store.sleeps(of: childID).first(where: \.isRunning),
+    guard isEnabled,
+      let sleep = SleepTimerRule.requestedSleep(
+        childSleeps: store.sleeps(of: childID), timerSleepIDs: Self.timers.map(\.content.state.sleepID)),
       let index = store.children.firstIndex(where: { $0.id == childID })
     else { return }
-    guard !Self.timers.contains(where: { $0.content.state.sleepID == sleep.id }) else { return }
     let attributes = SleepTimerAttributes(
       childID: childID, childName: store.children[index].name, avatarColorIndex: index,
       showsFrom: SleepTimerRule.start(for: sleep, now: Date(), timeZone: .current))

@@ -1,25 +1,6 @@
 import Core
 import SwiftUI
 
-/// Which sleep form to show, with its one input.
-enum SleepFormMode {
-  /// "Add a sleep", with the start values that the caller gives.
-  case new(SleepStartValues, childID: Child.ID)
-  /// "Edit sleep" for a sleep that has ended, with "Delete this sleep".
-  case edit(Sleep)
-  /// "Woke earlier?" for the running sleep: saving ends it.
-  case wokeEarlier(Sleep)
-  /// "Edit sleep" for the running sleep: saving keeps it running.
-  case runningStart(Sleep)
-
-  var childID: Child.ID {
-    switch self {
-    case .new(_, let childID): childID
-    case .edit(let sleep), .wokeEarlier(let sleep), .runningStart(let sleep): sleep.childID
-    }
-  }
-}
-
 /// The form to add, edit, or end a sleep: the type, "Fell asleep", and "Woke up".
 /// The Core save rule runs on every change; while it finds a problem, the reason shows in red and the button is grey.
 struct SleepFormView: View {
@@ -66,30 +47,11 @@ struct SleepFormView: View {
     self.onSave = onSave
     self.onCancel = onCancel
     self.onDelete = onDelete
-    switch mode {
-    case .new(let values, _):
-      _id = State(initialValue: UUID())
-      _start = State(initialValue: values.fellAsleep)
-      _end = State(initialValue: values.wokeUp)
-      _chosenKind = State(initialValue: nil)
-    case .edit(let sleep):
-      _id = State(initialValue: sleep.id)
-      _start = State(initialValue: sleep.start)
-      _end = State(initialValue: sleep.end ?? now)
-      _chosenKind = State(initialValue: sleep.kind)
-    case .wokeEarlier(let sleep):
-      // The pickers are to the minute, so "Woke up" starts at now without its seconds.
-      let minute = calendar.dateInterval(of: .minute, for: now)?.start ?? now
-      _id = State(initialValue: sleep.id)
-      _start = State(initialValue: sleep.start)
-      _end = State(initialValue: minute)
-      _chosenKind = State(initialValue: sleep.kind)
-    case .runningStart(let sleep):
-      _id = State(initialValue: sleep.id)
-      _start = State(initialValue: sleep.start)
-      _end = State(initialValue: nil)
-      _chosenKind = State(initialValue: sleep.kind)
-    }
+    let values = mode.startValues(now: now, in: calendar.timeZone)
+    _id = State(initialValue: values.sleepID ?? UUID())
+    _start = State(initialValue: values.fellAsleep)
+    _end = State(initialValue: values.wokeUp)
+    _chosenKind = State(initialValue: values.kind)
   }
 
   private var timeZone: TimeZone { calendar.timeZone }
@@ -214,14 +176,8 @@ struct SleepFormView: View {
     }
   }
 
-  /// "1 h 00 m of sleep", "2 h 14 m of sleep. Mila is awake after you save.", or "2 h 36 m so far".
   private var durationHint: String {
-    let duration = SleepDuration.text((end ?? now).timeIntervalSince(start))
-    switch mode {
-    case .new, .edit: return "\(duration) of sleep"
-    case .wokeEarlier: return "\(duration) of sleep. \(child.name) is awake after you save."
-    case .runningStart: return "\(duration) so far"
-    }
+    mode.durationHint(start: start, end: end, now: now, name: child.name)
   }
 
   private func label(_ text: String) -> some View {
@@ -239,7 +195,7 @@ struct SleepFormView: View {
 
   private func timeButton(_ field: Field, _ value: Date) -> some View {
     Button {
-      draft = min(max(value, earliest), now)
+      draft = SleepFormTime.pickerStart(value, earliest: earliest, now: now)
       picking = field
     } label: {
       HStack {

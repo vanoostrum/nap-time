@@ -252,6 +252,29 @@ import Testing
     #expect(changes == [.end(id: "b")])
   }
 
+  // MARK: The requested sleep
+
+  @Test("\"Sleep time\" or \"Nap time\" asks a timer for the child's running sleep")
+  func theMainButtonAsksATimerForTheRunningSleep() {
+    let night = running(mila, from: "2026-11-16T19:42:00+01:00", .night)
+    var lastNight = running(mila, from: "2026-11-15T19:30:00+01:00", .night)
+    lastNight.end = date("2026-11-16T06:30:00+01:00")
+    #expect(SleepTimerRule.requestedSleep(childSleeps: [lastNight, night], timerSleepIDs: []) == night)
+  }
+
+  @Test("A second tap asks no second timer for a sleep that already has one")
+  func aSleepWithATimerGetsNoSecondOne() {
+    let night = running(mila, from: "2026-11-16T19:42:00+01:00", .night)
+    #expect(SleepTimerRule.requestedSleep(childSleeps: [night], timerSleepIDs: [UUID(), night.id]) == nil)
+  }
+
+  @Test("With no running sleep, no timer is asked")
+  func noRunningSleepAsksNoTimer() {
+    var lastNight = running(mila, from: "2026-11-15T19:30:00+01:00", .night)
+    lastNight.end = date("2026-11-16T06:30:00+01:00")
+    #expect(SleepTimerRule.requestedSleep(childSleeps: [lastNight], timerSleepIDs: []) == nil)
+  }
+
   // MARK: Awake
 
   @Test func awakeOnTheRunningSleepEndsItAndClosesTheTimer() {

@@ -29,9 +29,8 @@ struct HomeView: View {
 
   /// Counts taps on the main button, for the haptic tap.
   @State private var mainButtonTaps = 0
-  /// When the main button last took a tap. "Wake up" replaces "Nap time" or "Sleep time" in the same place,
-  /// so a fast second tap would end the sleep it just started; such a tap is ignored.
-  @State private var lastMainButtonTap = Date.distantPast
+  /// Ignores a fast second tap on the main button, which would end the sleep the first tap just started.
+  @State private var mainButtonGuard = MainButtonGuard()
 
   private var selectedIndex: Int? { children.firstIndex { $0.id == selectedID } }
   private var sky: SkyPhase { status?.sky ?? .day }
@@ -186,9 +185,7 @@ struct HomeView: View {
     let sleeping = status.isSleeping
     let title = sleeping ? "Wake up" : startKind.startTitle
     return Button {
-      let now = Date()
-      guard now.timeIntervalSince(lastMainButtonTap) >= 0.5 else { return }
-      lastMainButtonTap = now
+      guard mainButtonGuard.accepts(at: ContinuousClock.now) else { return }
       mainButtonTaps += 1
       sleeping ? onWake() : onSleep()
     } label: {

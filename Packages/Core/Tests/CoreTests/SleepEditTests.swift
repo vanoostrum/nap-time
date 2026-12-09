@@ -209,6 +209,33 @@ import Testing
     #expect(ChildStatus(sleeps: [], now: now, in: amsterdam).line == "0 m slept today")
   }
 
+  // MARK: Picker start
+
+  @Test("A picker opens on its value, kept between the birthdate and now")
+  func aPickerOpensOnItsValueBetweenTheBirthdateAndNow() {
+    let earliest = date("2025-03-12T00:00:00+01:00")
+    let value = date("2026-06-21T09:00:00+02:00")
+    #expect(SleepFormTime.pickerStart(value, earliest: earliest, now: now) == value)
+    #expect(SleepFormTime.pickerStart(date("2025-03-11T23:00:00+01:00"), earliest: earliest, now: now) == earliest)
+    #expect(SleepFormTime.pickerStart(date("2026-06-21T10:05:00+02:00"), earliest: earliest, now: now) == now)
+  }
+
+  // MARK: Start values of a week
+
+  @Test("On the current week, a new sleep starts from now")
+  func onTheCurrentWeekANewSleepStartsFromNow() {
+    let week = Week.current(now: now, in: amsterdam)
+    #expect(SleepStartValues.forWeek(week, now: now, in: amsterdam) == SleepStartValues.today(now: now, in: amsterdam))
+  }
+
+  @Test("On another week, a new sleep starts inside its Sunday sleep day")
+  func onAnotherWeekANewSleepStartsOnSunday() {
+    let week = Week.current(now: now, in: amsterdam).adding(weeks: -1)
+    #expect(
+      SleepStartValues.forWeek(week, now: now, in: amsterdam)
+        == SleepStartValues.on(week.sunday, now: now, in: amsterdam))
+  }
+
   // MARK: Helpers
 
   private func problem(_ sleep: Sleep, others: [Sleep] = [], now: Date? = nil) -> SleepProblem? {

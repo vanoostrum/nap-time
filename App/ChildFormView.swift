@@ -187,7 +187,7 @@ struct ChildFormView: View {
         .padding(.leading, 6)
       Button {
         nameIsFocused = false
-        draftDate = clampedDraft()
+        draftDate = BirthDateLimits.wheelStart(chosen: birthDate, today: today, limits: limits).date(in: calendar)
         showsDatePicker = true
       } label: {
         HStack {
@@ -253,13 +253,6 @@ struct ChildFormView: View {
   }
 
   // MARK: Actions
-
-  /// The date the wheel opens on: the chosen birthdate, or today, inside the limits.
-  private func clampedDraft() -> Date {
-    let day = birthDate ?? today
-    let clamped = min(max(day, limits.lowerBound), limits.upperBound)
-    return clamped.date(in: calendar)
-  }
 
   /// Loads the picked photo. Save stays disabled until the load ends.
   private func loadPhoto(_ item: PhotosPickerItem) {

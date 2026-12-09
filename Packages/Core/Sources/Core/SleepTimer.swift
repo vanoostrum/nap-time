@@ -106,6 +106,13 @@ public enum SleepTimerRule {
     return changes
   }
 
+  /// The sleep that "Sleep time" or "Nap time" asks a timer for: the child's running sleep. `nil` when none runs, or
+  /// when a pending or showing timer already has its sleep id, so a double tap gives one timer.
+  public static func requestedSleep(childSleeps: [Sleep], timerSleepIDs: [UUID]) -> Sleep? {
+    guard let running = childSleeps.first(where: \.isRunning), !timerSleepIDs.contains(running.id) else { return nil }
+    return running
+  }
+
   /// "Awake" on a timer ends the sleep only when the child's running sleep has the timer's sleep id. So it never
   /// ends a newer sleep, and does nothing for a sleep that has ended or that a merge deleted.
   ///

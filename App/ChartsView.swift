@@ -180,9 +180,7 @@ struct ChartsView: View {
   /// "Add a sleep" and "Add a sleep from earlier": from now on the current week,
   /// else inside the shown week's Sunday sleep day.
   private func addSleepFromEarlier() {
-    onAddSleep(
-      week == Week.current(now: now, in: timeZone)
-        ? SleepStartValues.today(now: now, in: timeZone) : SleepStartValues.on(week.sunday, now: now, in: timeZone))
+    onAddSleep(SleepStartValues.forWeek(week, now: now, in: timeZone))
   }
 }
 

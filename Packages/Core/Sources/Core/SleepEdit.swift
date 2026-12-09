@@ -109,3 +109,101 @@ public enum SleepFormTime {
     return "\(weekday) \(parts.day ?? 1) \(month) · \(ClockTime.text(instant, in: timeZone))"
   }
 }
+
+extension SleepFormTime {
+  /// The time a picker opens on: `value`, kept between `earliest` and `now`.
+  public static func pickerStart(_ value: Date, earliest: Date, now: Date) -> Date {
+    min(max(value, earliest), now)
+  }
+}
+
+extension SleepStartValues {
+  /// "Add a sleep" on the Charts screen: from now on the current week, else inside the week's Sunday sleep day.
+  public static func forWeek(_ week: Week, now: Date, in timeZone: TimeZone) -> SleepStartValues {
+    week == Week.current(now: now, in: timeZone)
+      ? today(now: now, in: timeZone) : on(week.sunday, now: now, in: timeZone)
+  }
+}
+
+/// Which sleep form to show, with its one input.
+public enum SleepFormMode: Hashable, Sendable {
+  /// "Add a sleep", with the start values that the caller gives.
+  case new(SleepStartValues, childID: Child.ID)
+  /// "Edit sleep" for a sleep that has ended, with "Delete this sleep".
+  case edit(Sleep)
+  /// "Woke earlier?" for the running sleep: saving ends it.
+  case wokeEarlier(Sleep)
+  /// "Edit sleep" for the running sleep: saving keeps it running.
+  case runningStart(Sleep)
+
+  public var childID: Child.ID {
+    switch self {
+    case .new(_, let childID): childID
+    case .edit(let sleep), .wokeEarlier(let sleep), .runningStart(let sleep): sleep.childID
+    }
+  }
+
+  /// A tap on the status line: the running sleep, else the last sleep, else nothing.
+  public static func statusLine(childSleeps: [Sleep]) -> SleepFormMode? {
+    if let running = childSleeps.first(where: \.isRunning) { return .runningStart(running) }
+    return childSleeps.max { $0.start < $1.start }.map(SleepFormMode.edit)
+  }
+
+  /// "Woke earlier? Set the time" while a sleep runs, "Add a sleep from earlier" while the child is awake.
+  public static func sleepLink(childID: Child.ID, childSleeps: [Sleep], now: Date, in timeZone: TimeZone)
+    -> SleepFormMode
+  {
+    if let running = childSleeps.first(where: \.isRunning) { return .wokeEarlier(running) }
+    return .new(SleepStartValues.today(now: now, in: timeZone), childID: childID)
+  }
+
+  /// A pencil on the day sheet, or the status line: a running sleep keeps running, an ended sleep can be deleted.
+  public static func editing(_ sleep: Sleep) -> SleepFormMode {
+    sleep.isRunning ? .runningStart(sleep) : .edit(sleep)
+  }
+
+  /// The values that the form opens with.
+  public func startValues(now: Date, in timeZone: TimeZone) -> SleepFormValues {
+    switch self {
+    case .new(let values, _):
+      return SleepFormValues(sleepID: nil, fellAsleep: values.fellAsleep, wokeUp: values.wokeUp, kind: nil)
+    case .edit(let sleep):
+      return SleepFormValues(sleepID: sleep.id, fellAsleep: sleep.start, wokeUp: sleep.end ?? now, kind: sleep.kind)
+    case .wokeEarlier(let sleep):
+      // The pickers are to the minute, so "Woke up" starts at now without its seconds.
+      let minute = Calendar.gregorian(in: timeZone).dateInterval(of: .minute, for: now)?.start ?? now
+      return SleepFormValues(sleepID: sleep.id, fellAsleep: sleep.start, wokeUp: minute, kind: sleep.kind)
+    case .runningStart(let sleep):
+      return SleepFormValues(sleepID: sleep.id, fellAsleep: sleep.start, wokeUp: nil, kind: sleep.kind)
+    }
+  }
+
+  /// "1 h 00 m of sleep", "2 h 14 m of sleep. Mila is awake after you save.", or "2 h 36 m so far".
+  /// A running sleep, with no `end`, counts until `now`.
+  public func durationHint(start: Date, end: Date?, now: Date, name: String) -> String {
+    let duration = SleepDuration.text((end ?? now).timeIntervalSince(start))
+    switch self {
+    case .new, .edit: return "\(duration) of sleep"
+    case .wokeEarlier: return "\(duration) of sleep. \(name) is awake after you save."
+    case .runningStart: return "\(duration) so far"
+    }
+  }
+}
+
+/// The values that the sleep form opens with.
+public struct SleepFormValues: Hashable, Sendable {
+  /// The id of the saved sleep, or `nil` for a new sleep, so the form makes its id.
+  public let sleepID: Sleep.ID?
+  public let fellAsleep: Date
+  /// `nil` keeps the sleep running.
+  public let wokeUp: Date?
+  /// The saved type, or `nil` to follow the guess from "Fell asleep".
+  public let kind: SleepKind?
+
+  public init(sleepID: Sleep.ID?, fellAsleep: Date, wokeUp: Date?, kind: SleepKind?) {
+    self.sleepID = sleepID
+    self.fellAsleep = fellAsleep
+    self.wokeUp = wokeUp
+    self.kind = kind
+  }
+}
