@@ -649,3 +649,21 @@ a.danger { text-decoration: none; }
 .home-row { display: flex; gap: 28px; }
 .home-app { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: var(--navy); font-size: 12px; font-weight: 600; }
 .home-app.other .app-icon { background: rgba(255, 255, 255, 0.35); box-shadow: none; }
+
+/* ---------- System alert: a user action failed. iOS draws it; see design/README.md. ---------- */
+
+.scrim.center { justify-content: center; align-items: center; }
+.system-alert {
+  width: 270px;
+  background: var(--white);
+  border-radius: 14px;
+  color: var(--navy);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: -apple-system, system-ui, "Helvetica Neue", sans-serif;
+}
+.system-alert h2 { font-size: 17px; font-weight: 600; padding: 18px 16px 2px; }
+.system-alert p { font-size: 13px; line-height: 1.3; padding: 0 16px 16px; margin: 0; }
+.system-alert .alert-button { font-family: inherit; font-size: 17px; font-weight: 600; color: #007aff; background: none; border: 0; border-top: 1px solid var(--handle); padding: 11px; }
