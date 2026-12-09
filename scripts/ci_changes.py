@@ -15,7 +15,14 @@ import sys
 # Paths that the app, the UI tests, and the `Screenshots` job do not use.
 SKIP = ["docs/*", "design/*", ".claude/*", "*.md", "scripts/*"]
 # Scripts that the `Screenshots` job runs. A change to one of them runs the job.
-JOB_SCRIPTS = {"scripts/ci-select-xcode.sh", "scripts/export-screenshots.py", "scripts/ci_changes.py"}
+JOB_SCRIPTS = {
+    "scripts/ci-select-xcode.sh",
+    "scripts/export-screenshots.py",
+    "scripts/ci_changes.py",
+    "scripts/export_coverage.py",
+    "scripts/push_coverage.py",
+    "scripts/git_files.py",
+}
 
 
 def is_skipped(path):

@@ -13,7 +13,7 @@ The app mode that CI starts with launch arguments: in-memory storage with the da
 _Avoid_: demo mode, mock mode, UI test mode
 
 **Screenshot evidence**:
-The PNG files that the `Screenshots` CI job saves, one per entry point. The job pushes them to the branch `screenshots/<branch>`, in the folder `<head sha>/`, and uploads them as the `screenshots` artifact. Cloud agents read them from the branch, because they cannot reach the artifact host. They are how an agent proves a screen.
+The PNG files that the `Screenshots` CI job saves, one per entry point. The job pushes them to the branch `screenshots/<branch>`, in the folder `<head sha>/`, and uploads them as the `screenshots` artifact. Cloud agents read them from the branch, because they cannot reach the artifact host. They are how an agent proves a screen. The same folder and artifact also hold `coverage.json`, which is not evidence (ADR 0012).
 _Avoid_: snapshots, golden images
 
 **Family store**:

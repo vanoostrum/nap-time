@@ -58,9 +58,12 @@ jobs:
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_*.py'
 
   # Prints the metric report of the PR head for the build review. Not a required check (CRAFT-118).
+  # Waits for Screenshots, so its report scores App, Store, and Widget with that run's coverage (ADR 0012).
+  # Runs when Screenshots is skipped: then the PR changes no iOS Swift file.
   metrics:
     name: Metrics
-    if: github.event_name == 'pull_request'
+    needs: screenshots
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     # Follows Core (Linux): Swift 6.3 has no build for Ubuntu 26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -81,9 +84,10 @@ jobs:
       - name: Print the metric report
         env:
           BASE_REF: ${{ github.base_ref }}
+          HEAD_BRANCH: ${{ github.head_ref }}
         run: |
           set -o pipefail
-          python3 scripts/metric_report.py --base "origin/$BASE_REF" | tee report.md
+          python3 scripts/metric_report.py --base "origin/$BASE_REF" --branch "$HEAD_BRANCH" | tee report.md
           { echo '## Metric report'; echo; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
 
   # Decides if the Screenshots job runs: a PR that changes only skip-list paths skips it (ADR 0003).
@@ -169,12 +173,13 @@ jobs:
           xcrun simctl status_bar "$SIMULATOR_ID" override --time "09:41" --dataNetwork wifi --wifiMode active \
             --wifiBars 3 --cellularMode notSupported --batteryState charged --batteryLevel 100
       # A generic destination, so xcodebuild does not depend on the simulator. arm64 only, as the simulator.
+      # With coverage, for the metric report (ADR 0012).
       - name: Build for testing
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project NapTime.xcodeproj -scheme NapTime \
             -destination "generic/platform=iOS Simulator" -derivedDataPath build/DerivedData \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO
+            -enableCodeCoverage YES ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO
       # A failed test runs once more. A test that passes on the retry passes, and gets a warning in the export step.
       - name: Run the UI tests
         id: uitests
@@ -184,11 +189,26 @@ jobs:
           xcodebuild test-without-building -project NapTime.xcodeproj -scheme NapTime \
             -destination "id=$SIMULATOR_ID" -derivedDataPath build/DerivedData \
             -only-testing:NapTimeUITests -retry-tests-on-failure -test-iterations 2 \
-            -resultBundlePath build/Screenshots.xcresult \
+            -enableCodeCoverage YES -resultBundlePath build/Screenshots.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+      # Only for the coverage: App (iOS) gates the store tests, so a failure here only skips the coverage export.
+      - name: Run the store tests
+        id: storetests
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project NapTime.xcodeproj -scheme NapTime \
+            -destination "id=$SIMULATOR_ID" -derivedDataPath build/DerivedData \
+            -only-testing:NapTimeStoreTests -enableCodeCoverage YES -resultBundlePath build/StoreTests.xcresult \
             CODE_SIGNING_ALLOWED=NO
       - name: Export the screenshots
         if: always()
         run: python3 scripts/export-screenshots.py build/Screenshots.xcresult build/screenshots
+      # The coverage of both test runs, for the metric report. Only when both passed (ADR 0012).
+      - name: Export the coverage
+        id: coverage
+        if: steps.uitests.outcome == 'success' && steps.storetests.outcome == 'success'
+        run: python3 scripts/export_coverage.py build/screenshots/coverage.json build/Screenshots.xcresult build/StoreTests.xcresult
       - name: Upload the screenshots artifact
         if: always()
         uses: actions/upload-artifact@v4
@@ -196,7 +216,7 @@ jobs:
           name: screenshots
           path: build/screenshots
           if-no-files-found: warn
-      # The cloud agents cannot reach the artifact host, so the PNG files also go to a branch.
+      # The cloud agents cannot reach the artifact host, so the PNG files and `coverage.json` also go to a branch.
       - name: Push the screenshots to screenshots/<branch>
         if: always() && github.event.pull_request.head.repo.fork != true
         env:
@@ -214,6 +234,14 @@ jobs:
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             "HEAD:refs/heads/screenshots/${HEAD_BRANCH}"
           echo "Pushed to screenshots/${HEAD_BRANCH}: $(ls "$HEAD_SHA" | tr '\n' ' ')"
+      # The branch coverage keeps one file per commit of main, so a PR's report finds its merge base (ADR 0012).
+      - name: Push the coverage to the branch coverage
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.coverage.outcome == 'success'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/push_coverage.py build/screenshots/coverage.json --sha "$HEAD_SHA" \
+            --remote "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
       - name: Fail when a UI test failed
         if: steps.uitests.outcome != 'success'
         run: |

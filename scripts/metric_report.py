@@ -5,13 +5,16 @@ Usage, from any folder of a checkout:
 - `python3 scripts/metric_report.py` prints the PR form against the merge base of `origin/main` and the
   working tree. `--base <ref>` takes another ref.
 - `python3 scripts/metric_report.py --codebase` prints the codebase form of the whole repo.
+- `--branch <name>` names the branch of the head for the iOS coverage. The default is the current branch.
 
 It measures the tracked `*.swift` files under a `Stacks` path of `.claude/craft.md`: `complexity` with
-SwiftLint, `crap` with SwiftLint and the line coverage of `swift test` for the files under
-`Packages/<name>/Sources/`, `duplication` with jscpd, and `file length` as the line count. `crap` and
-`duplication` skip the test targets. The base runs in a temporary git worktree. The script finds Swift
-and SwiftLint itself, from the versions in `.swift-version` and `.swiftlint-version` of its own checkout.
-A tool that cannot run gives a `Not measured:` line, and the script still exits 0.
+SwiftLint, `crap` with SwiftLint and line coverage: of `swift test` for the files under
+`Packages/<name>/Sources/`, and of the `Screenshots` job's `coverage.json` for the other files, which the
+script reads from the branches `coverage` and `screenshots/<branch>` (ADR 0012), `duplication` with jscpd,
+and `file length` as the line count. `crap` and `duplication` skip the test targets. The base runs in a
+temporary git worktree. The script finds Swift and SwiftLint itself, from the versions in `.swift-version`
+and `.swiftlint-version` of its own checkout. A tool that cannot run gives a `Not measured:` line, and the
+script still exits 0.
 """
 
 import argparse
@@ -27,6 +30,9 @@ import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+
+import ios_coverage
+from git_files import git, is_dirty, relative
 
 CHECKOUT = Path(__file__).resolve().parent.parent
 JSCPD_VERSION = "5.4.3"
@@ -362,7 +368,10 @@ def tools_line(found):
     if found.swiftlint:
         parts.append(f"complexity: SwiftLint {found.swiftlint_version}")
         if found.swift_version:
-            parts.append(f"crap: swift test coverage (Swift {found.swift_version}) and SwiftLint {found.swiftlint_version}")
+            parts.append(
+                f"crap: swift test coverage (Swift {found.swift_version}), Screenshots coverage.json, "
+                f"and SwiftLint {found.swiftlint_version}"
+            )
     if found.jscpd_error is None:
         parts.append(f"duplication: jscpd {JSCPD_VERSION}")
     parts.append("file length: line count")
@@ -385,10 +394,6 @@ def tool_gaps(found):
 # Files and git.
 
 
-def git(cwd, *args):
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
-
-
 def stack_paths(root):
     """Return the paths that `Stacks` in .claude/craft.md maps to the swift-ios profile."""
     config = root / ".claude" / "craft.md"
@@ -409,6 +414,11 @@ def is_measured(path, paths):
     return path.endswith(".swift") and path.startswith(paths) and not skipped and bool(paths)
 
 
+def is_ios(path, paths):
+    """A measured file of App, Store, or Widget: outside Packages/ and not in a test target."""
+    return is_measured(path, paths) and not path.startswith("Packages/") and not is_test(path)
+
+
 def is_package_source(path):
     parts = path.split("/")
     return len(parts) > 3 and parts[0] == "Packages" and parts[2] == "Sources" and not is_test(path)
@@ -417,13 +427,6 @@ def is_package_source(path):
 def swift_files(root, paths):
     names = git(root, "ls-files", "-z", "--", "*.swift").split("\0")
     return sorted(name for name in names if name and is_measured(name, paths) and (root / name).is_file())
-
-
-def relative(root, name):
-    try:
-        return Path(name).resolve().relative_to(root.resolve()).as_posix()
-    except ValueError:
-        return name
 
 
 # Measurement of one tree.
@@ -435,6 +438,7 @@ class Tree:
     functions: dict = field(default_factory=dict)
     duplication: dict = field(default_factory=dict)
     failed: dict = field(default_factory=dict)
+    crap_files: set = field(default_factory=set)
 
 
 def measure(root, paths, found, gaps):
@@ -481,7 +485,10 @@ def measure_complexity(root, files, found, tree):
 
 
 def measure_crap(root, found, tree):
-    """Set the CRAP score of each function under Packages/<name>/Sources/, with the coverage of swift test."""
+    """Set the CRAP score of each function: with swift test coverage under Packages/<name>/Sources/.
+
+    ios_coverage.score scores the iOS files with the Screenshots coverage.
+    """
     covered = {}
     for package in sorted(root.glob("Packages/*/Package.swift")):
         lines = package_coverage(root, package.parent, found.env)
@@ -490,14 +497,10 @@ def measure_crap(root, found, tree):
             return
         covered.update(lines)
     for name, functions in tree.functions.items():
-        if not is_package_source(name):
-            continue
-        # A file that no test runs is not in the coverage data: none of its lines ran.
-        lines = covered.get(name, {})
-        for function in functions:
-            span = [lines.get(n, False) for n in range(function.line, function.end + 1) if n in lines]
-            share = sum(span) / len(span) if span else 0.0 if name not in covered else 1.0
-            function.crap = function.complexity**2 * (1 - share) ** 3 + function.complexity
+        if is_package_source(name):
+            # A file that no test runs is not in the coverage data: none of its lines ran.
+            ios_coverage.set_crap(functions, covered.get(name))
+            tree.crap_files.add(name)
 
 
 def package_coverage(root, package, env):
@@ -580,10 +583,10 @@ def file_rows(path, tree):
     return [(metric, value) for metric, value in rows if value is not None]
 
 
-def function_rows(path, function):
-    """(metric, value) of each function metric of a function: crap only under Packages/<name>/Sources/."""
+def function_rows(function):
+    """(metric, value) of each function metric: crap for package sources and for iOS files with matching coverage."""
     rows = [("complexity", function.complexity)]
-    if is_package_source(path) and function.crap is not None:
+    if function.crap is not None:
         rows.append(("crap", f"{function.crap:.1f}"))
     return rows
 
@@ -666,15 +669,19 @@ def pr_rows(changed, head, base, gaps):
         functions = head.functions[change.path]
         base_functions = base.functions.get(old, []) if old else []
         colliding = collisions(functions) | collisions(base_functions)
-        for function in functions:
-            if not change.lines & set(range(function.start, function.end + 1)):
-                continue
+        # crap needs a scored file at the head, and at the base unless the PR adds the file.
+        no_crap = old is not None and old not in base.crap_files
+        for function in touched(change, functions):
             line = base_line(change, function.line) if old else None
             match = next((f for f in base_functions if f.line == line), None)
-            before = dict(function_rows(old, match)) if match else {}
-            for metric, value in function_rows(change.path, function):
-                if metric not in gaps:
+            before = dict(function_rows(match)) if match else {}
+            for metric, value in function_rows(function):
+                if (metric == "crap" and not no_crap) or metric not in gaps:
                     yield f"| {metric} | {where(change.path, function, colliding)} | {before.get(metric, NEW)} | {value} |"
+
+
+def touched(change, functions):
+    return [f for f in functions if change.lines & set(range(f.start, f.end + 1))]
 
 
 def codebase_rows(head, gaps):
@@ -684,8 +691,8 @@ def codebase_rows(head, gaps):
                 yield f"| {metric} | {path} | {value} |"
         colliding = collisions(head.functions[path])
         for function in head.functions[path]:
-            for metric, value in function_rows(path, function):
-                if metric not in gaps:
+            for metric, value in function_rows(function):
+                if metric == "crap" or metric not in gaps:
                     yield f"| {metric} | {where(path, function, colliding)} | {value} |"
 
 
@@ -708,7 +715,7 @@ def merge_base(root, ref):
         return None
 
 
-def pr_report(root, ref, found):
+def pr_report(root, ref, found, branch):
     header = ["| Metric | Where | Base | Head |", "|---|---|---|---|"]
     commit = merge_base(root, ref)
     if commit is None:
@@ -722,20 +729,40 @@ def pr_report(root, ref, found):
     with worktree(root, commit) as path:
         base = measure(path, paths, found, gaps)
     gaps |= run_gaps({"base": base, "head": head})
+    files = [c for c in changed if is_ios(c.path, paths) and touched(c, head.functions.get(c.path, []))]
+    if files and "complexity" not in gaps:
+        sha = git(root, "rev-parse", "HEAD").strip()
+        coverage = ios_coverage.head_coverage(root, branch, codebase=False)
+        reasons = ios_coverage.score(root, sha, [c.path for c in files], coverage, head)
+        olds = [c.old_path for c in files if c.old_path in base.functions and c.path in head.crap_files]
+        if olds:
+            reasons += ios_coverage.score(root, commit, olds, ios_coverage.load(root, ios_coverage.COVERAGE, f"{commit}.json"), base)
+        add_crap_reasons(gaps, reasons)
     return header + list(pr_rows(changed, head, base, gaps)) + gap_lines(gaps)
 
 
-def codebase_report(root, found):
+def add_crap_reasons(gaps, reasons):
+    """Join the iOS reasons to the `crap` reason, so the report prints one `Not measured: crap` line."""
+    if reasons:
+        gaps["crap"] = "; ".join([gaps["crap"], *reasons] if "crap" in gaps else reasons)
+
+
+def codebase_report(root, found, branch):
     gaps = tool_gaps(found)
-    head = measure(root, stack_paths(root), found, gaps)
+    paths = stack_paths(root)
+    head = measure(root, paths, found, gaps)
     gaps |= run_gaps({"head": head})
+    files = [path for path in head.functions if is_ios(path, paths)]
+    if files and "complexity" not in gaps:
+        sha = git(root, "rev-parse", "HEAD").strip()
+        coverage = ios_coverage.head_coverage(root, branch, codebase=True)
+        add_crap_reasons(gaps, ios_coverage.score(root, sha, files, coverage, head))
     return ["| Metric | Where | Value |", "|---|---|---|", *codebase_rows(head, gaps), *gap_lines(gaps)]
 
 
 def head_line(root):
     sha = git(root, "rev-parse", "HEAD").strip()
-    dirty = git(root, "status", "--porcelain", "--untracked-files=no").strip()
-    return f"Head: {sha}-dirty" if dirty else f"Head: {sha}"
+    return f"Head: {sha}-dirty" if is_dirty(root) else f"Head: {sha}"
 
 
 def main(argv=None):
@@ -743,10 +770,12 @@ def main(argv=None):
     forms = parser.add_mutually_exclusive_group()
     forms.add_argument("--base", default="origin/main", help="the PR base (default: origin/main)")
     forms.add_argument("--codebase", action="store_true", help="print the codebase form")
+    parser.add_argument("--branch", help="the branch of the head, for its iOS coverage (default: the current one)")
     args = parser.parse_args(argv)
     root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
+    branch = args.branch or git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
     found = find_tools()
-    body = codebase_report(root, found) if args.codebase else pr_report(root, args.base, found)
+    body = codebase_report(root, found, branch) if args.codebase else pr_report(root, args.base, found, branch)
     print("\n".join([head_line(root), tools_line(found), "", *body]))
     return 0
 
