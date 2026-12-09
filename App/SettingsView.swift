@@ -14,7 +14,8 @@ struct SettingsView: View {
   let onDone: () -> Void
 
   @State private var cover: Cover?
-  @State private var failedButton: SettingsShareButton?
+  /// A failed open, save, leave, or stop of sharing, shown in an alert.
+  @State private var failure: FailedAction?
   @State private var opensSharing = false
   /// Shows the iCloud sharing sheet.
   @State private var sharing = CloudSharing()
@@ -68,14 +69,7 @@ struct SettingsView: View {
     .fullScreenCover(item: $cover) { cover in
       coverView(cover)
     }
-    .alert(
-      failedButton?.failureTitle ?? "",
-      isPresented: Binding(get: { failedButton != nil }, set: { _ in failedButton = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(SettingsShareButton.failureText)
-    }
+    .failureAlert($failure)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("settings")
   }
@@ -216,12 +210,12 @@ struct SettingsView: View {
     Task {
       do {
         let share = try await store.share()
-        sharing.present(share, store: store)
+        sharing.present(share, store: store) { failure = $0 }
       } catch is CancellationError {
         // Nothing to show.
       } catch {
         Self.logger.failure("Sharing failed", error: error)
-        failedButton = button
+        failure = .openSharing(button)
       }
       opensSharing = false
     }

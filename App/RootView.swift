@@ -14,6 +14,8 @@ struct RootView: View {
   /// The app is accepting the share of an opened invite.
   @State private var acceptRunning = false
   @State private var inviteAlert: InviteAlert?
+  /// The failed "Sleep time", "Nap time", or "Wake up", shown in an alert on the home screen.
+  @State private var failure: FailedAction?
 
   private enum Cover: Identifiable {
     case settings
@@ -146,6 +148,7 @@ struct RootView: View {
                 != nil,
               onAction: { handle($0, selected: selected, store: store, now: now) }
             )
+            .failureAlert($failure)
           }
         }
         .fullScreenCover(item: $cover) { cover in
@@ -209,9 +212,10 @@ struct RootView: View {
   /// A tap on the main button, the link below it, or the status line, for the selected child.
   private func handleSleep(_ action: HomeAction, childID: Child.ID, store: FamilyStore, now: Date) {
     let childSleeps = store.sleeps(of: childID)
+    let name = store.children.first { $0.id == childID }?.name ?? ""
     switch action {
-    case .sleep: startSleep(childID, store: store)
-    case .wake: endSleep(childID, store: store)
+    case .sleep: startSleep(childID, name: name, store: store)
+    case .wake: endSleep(childID, name: name, store: store)
     case .sleepLink:
       cover = .sleep(.sleepLink(childID: childID, childSleeps: childSleeps, now: now, in: calendar.timeZone))
     case .statusLine:
@@ -223,7 +227,8 @@ struct RootView: View {
 
   /// "Sleep time" or "Nap time": starts a running sleep now, a night or a nap by the time of day, and requests its sleep timer.
   /// The first time, it also shows the iPhone's notification prompt for the nudges.
-  private func startSleep(_ childID: Child.ID, store: FamilyStore) {
+  /// On failure, the alert says that the child is still awake.
+  private func startSleep(_ childID: Child.ID, name: String, store: FamilyStore) {
     let now = fixedNow ?? Date()
     do {
       try store.startSleep(childID: childID, at: now, kind: SleepKind.guess(start: now, in: calendar.timeZone))
@@ -231,15 +236,17 @@ struct RootView: View {
       model.nudges?.requestPermission()
     } catch {
       Self.logger.failure("Sleep time failed", error: error)
+      failure = .startSleep(name: name)
     }
   }
 
-  /// "Wake up": ends the running sleep now.
-  private func endSleep(_ childID: Child.ID, store: FamilyStore) {
+  /// "Wake up": ends the running sleep now. On failure, the alert says that the child is still sleeping.
+  private func endSleep(_ childID: Child.ID, name: String, store: FamilyStore) {
     do {
       try store.endSleep(childID: childID, at: fixedNow ?? Date())
     } catch {
       Self.logger.failure("Wake up failed", error: error)
+      failure = .wakeUp(name: name)
     }
   }
 

@@ -143,6 +143,20 @@ final class EntryPointTests: XCTestCase {
     driver.attachScreenshot("home-sleeping", to: self)
   }
 
+  /// `home-error`: "Wake up" fails with `--fail-writes`. The system alert "Nap Time could not save this" with
+  /// "Mila is still sleeping. Try again." and "OK", over the night sky with "Mila is sleeping". Page `home/error.html`.
+  @MainActor
+  func testHomeError() throws {
+    let driver = AppDriver.launch(seed: "sleeping", now: "2026-06-21T23:30:00+02:00", failsWrites: true)
+    driver.waitFor(driver.text("Mila is sleeping"))
+    driver.waitForSky("night")
+    driver.button("Wake up").tap()
+    driver.waitForAlert("Nap Time could not save this")
+    XCTAssertTrue(driver.app.alerts.staticTexts["Mila is still sleeping. Try again."].exists)
+    XCTAssertTrue(driver.app.alerts.buttons["OK"].exists)
+    driver.attachScreenshot("home-error", to: self)
+  }
+
   /// `home-napping`: Mila naps since 13:05, at 13:50. Page `home/nap.html`.
   @MainActor
   func testHomeNapping() throws {

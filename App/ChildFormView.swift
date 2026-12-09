@@ -25,7 +25,8 @@ struct ChildFormView: View {
   /// Saves the trimmed name, the birthdate, and the picked image data (`nil` when no photo was picked).
   let onSave: (String, BirthDate, Data?) async throws -> Void
   var onCancel: () -> Void = {}
-  var onDelete: () -> Void = {}
+  /// Deletes the child. When it throws, the form stays open under the delete alert.
+  var onDelete: () throws -> Void = {}
 
   @State private var name: String
   @State private var birthDate: BirthDate?
@@ -37,6 +38,8 @@ struct ChildFormView: View {
   @State private var isSaving = false
   @State private var isLoadingPhoto = false
   @State private var errorText: String?
+  /// The failed delete, shown in an alert over the form.
+  @State private var failure: FailedAction?
   @FocusState private var nameIsFocused: Bool
 
   private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "FamilyStore")
@@ -44,7 +47,7 @@ struct ChildFormView: View {
   init(
     kind: ChildFormKind, today: BirthDate, calendar: Calendar, onlyOnThisPhone: Bool = false,
     onSave: @escaping (String, BirthDate, Data?) async throws -> Void,
-    onCancel: @escaping () -> Void = {}, onDelete: @escaping () -> Void = {}
+    onCancel: @escaping () -> Void = {}, onDelete: @escaping () throws -> Void = {}
   ) {
     self.kind = kind
     self.today = today
@@ -119,10 +122,12 @@ struct ChildFormView: View {
         DeleteConfirmation(
           title: "Delete \(savedChild.name)?",
           text: DeleteText.child(name: savedChild.name, onlyOnThisPhone: onlyOnThisPhone),
-          buttonTitle: "Delete \(savedChild.name)", onDelete: onDelete, onCancel: { confirmsDelete = false })
+          buttonTitle: "Delete \(savedChild.name)", onDelete: { delete(savedChild) },
+          onCancel: { confirmsDelete = false })
       }
     }
     .sheet(isPresented: $showsDatePicker) { datePickerSheet }
+    .failureAlert($failure)
     .onChange(of: pickedItem) { _, item in
       guard let item else { return }
       loadPhoto(item)
@@ -273,6 +278,17 @@ struct ChildFormView: View {
         errorText = "Nap Time could not load this photo. Try another one."
       }
       isLoadingPhoto = false
+    }
+  }
+
+  /// Tries the delete before the form closes. On failure, the confirmation closes, and the alert shows over the form.
+  private func delete(_ child: Child) {
+    do {
+      try onDelete()
+    } catch {
+      Self.logger.failure("Deleting the child failed", error: error)
+      confirmsDelete = false
+      failure = .deleteChild(name: child.name)
     }
   }
 

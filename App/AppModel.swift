@@ -9,8 +9,8 @@ import UIKit
 /// store too.
 ///
 /// It loads the store, holds the selected child and the tab, creates the sleep timer controller and the nudge
-/// scheduler, runs their triggers, and registers the store for `EndSleepIntent`. `NapTimeApp` creates it, and
-/// `RootView` reads it through the environment.
+/// scheduler, runs their triggers, and registers the store for `EndSleepIntent`. `RootView` reads it through the
+/// environment.
 @MainActor @Observable
 final class AppModel {
   enum Phase {

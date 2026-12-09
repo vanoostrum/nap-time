@@ -1,10 +1,10 @@
 import Core
 import NapTimeStore
-import OSLog
 import SwiftUI
 
 /// The child form over Home or Settings: "Add a child", or "Edit child" with "Delete <name>". It adds, updates, and
 /// deletes the child in the store, and tells its caller how the form ended. The caller closes it on every outcome.
+/// A delete runs before the form closes, so a failed delete keeps "Edit child" open under its alert.
 struct ChildCover: View {
   enum Kind {
     case add
@@ -24,8 +24,6 @@ struct ChildCover: View {
   let today: BirthDate
   let calendar: Calendar
   let onDone: (Outcome) -> Void
-
-  private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "FamilyStore")
 
   var body: some View {
     switch kind {
@@ -47,17 +45,12 @@ struct ChildCover: View {
             onDone(.saved)
           },
           onCancel: { onDone(.cancelled) },
-          onDelete: { delete(id) })
+          onDelete: {
+            let wasLast = store.children.count == 1
+            try store.delete(id)
+            onDone(.deleted(wasLast: wasLast))
+          })
       }
-    }
-  }
-
-  private func delete(_ id: Child.ID) {
-    onDone(.deleted(wasLast: store.children.count == 1))
-    do {
-      try store.delete(id)
-    } catch {
-      Self.logger.failure("Delete failed", error: error)
     }
   }
 }
