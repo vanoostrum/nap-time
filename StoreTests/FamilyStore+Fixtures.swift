@@ -39,4 +39,15 @@ extension FamilyStore {
   func runningSleep(of child: Child) -> Sleep? {
     sleeps(of: child.id).first(where: \.isRunning)
   }
+
+  /// Two overlapping naps of the child, 13:00 to 14:00 and 13:30 to 15:00 on 21 June 2026, as if they came from the
+  /// other phone: only the work of a store change merges them into one nap from 13:00 to 15:00.
+  func insertOverlappingNaps(of child: Child) throws {
+    for (start, end) in [("13:00", "14:00"), ("13:30", "15:00")] {
+      try insertAsIfSynced(
+        Sleep(
+          id: UUID(), childID: child.id, start: date("2026-06-21T\(start):00+02:00"),
+          end: date("2026-06-21T\(end):00+02:00"), kind: .nap))
+    }
+  }
 }

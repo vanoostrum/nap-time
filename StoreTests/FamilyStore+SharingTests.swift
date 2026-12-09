@@ -132,14 +132,7 @@ import Testing
     let store = try await load(.family, now: "2026-06-22T07:30:00+02:00")
     let mila = try store.child(named: "Mila")
 
-    try store.insertAsIfSynced(
-      Sleep(
-        id: UUID(), childID: mila.id, start: date("2026-06-21T13:00:00+02:00"), end: date("2026-06-21T14:00:00+02:00"),
-        kind: .nap))
-    try store.insertAsIfSynced(
-      Sleep(
-        id: UUID(), childID: mila.id, start: date("2026-06-21T13:30:00+02:00"), end: date("2026-06-21T15:00:00+02:00"),
-        kind: .nap))
+    try store.insertOverlappingNaps(of: mila)
     await store.refresh()
 
     let naps = store.sleeps(of: mila.id).filter { $0.kind == .nap }
@@ -232,13 +225,7 @@ import Testing
     for write in [SharingWrite.persistUpdatedShare, .didStopSharing] {
       let store = try await load(.family, now: "2026-06-22T07:30:00+02:00", failsWrites: failsWrites)
       let mila = try store.child(named: "Mila")
-      // Two overlapping naps, as from the other phone: only the work of a store change merges them.
-      for (start, end) in [("13:00", "14:00"), ("13:30", "15:00")] {
-        try store.insertAsIfSynced(
-          Sleep(
-            id: UUID(), childID: mila.id, start: date("2026-06-21T\(start):00+02:00"),
-            end: date("2026-06-21T\(end):00+02:00"), kind: .nap))
-      }
+      try store.insertOverlappingNaps(of: mila)
 
       await #expect(throws: expected, "\(write)") {
         switch write {

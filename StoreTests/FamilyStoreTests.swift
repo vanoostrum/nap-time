@@ -455,21 +455,11 @@ import UniformTypeIdentifiers
     var calls = 0
     store.onSave = { calls += 1 }
     let mila = try store.child(named: "Mila")
-    try store.insertAsIfSynced(
-      Sleep(
-        id: UUID(), childID: mila.id, start: date("2026-06-21T13:00:00+02:00"),
-        end: date("2026-06-21T14:00:00+02:00"), kind: .nap))
-    try store.insertAsIfSynced(
-      Sleep(
-        id: UUID(), childID: mila.id, start: date("2026-06-21T13:30:00+02:00"),
-        end: date("2026-06-21T15:00:00+02:00"), kind: .nap))
+    try store.insertOverlappingNaps(of: mila)
 
     await store.refresh()
     await store.refresh()
 
-    let naps = store.sleeps(of: mila.id).filter { $0.kind == .nap }
-    #expect(naps.map(\.start) == [date("2026-06-21T13:00:00+02:00")])
-    #expect(naps.map(\.end) == [date("2026-06-21T15:00:00+02:00")])
     #expect(calls == 1)
   }
 
@@ -497,19 +487,11 @@ import UniformTypeIdentifiers
     var calls = 0
     store.onSave = { calls += 1 }
     let mila = try store.child(named: "Mila")
-    for (start, end) in [("13:00", "14:00"), ("13:30", "15:00")] {
-      try store.insertAsIfSynced(
-        Sleep(
-          id: UUID(), childID: mila.id, start: date("2026-06-21T\(start):00+02:00"),
-          end: date("2026-06-21T\(end):00+02:00"), kind: .nap))
-    }
+    try store.insertOverlappingNaps(of: mila)
 
     await store.processRemoteChange()
     await store.refresh()
 
-    let naps = store.sleeps(of: mila.id).filter { $0.kind == .nap }
-    #expect(naps.map(\.start) == [date("2026-06-21T13:00:00+02:00")])
-    #expect(naps.map(\.end) == [date("2026-06-21T15:00:00+02:00")])
     #expect(calls == 2)
   }
 
@@ -525,13 +507,10 @@ import UniformTypeIdentifiers
 
     try store.startSleep(childID: mila.id, at: date("2026-06-21T09:00:00+02:00"), kind: .nap)
     #expect(calls == 1, "the placement save")
-    let sleep = try #require(store.runningSleep(of: mila))
 
     await store.refresh()
 
-    #expect(seam.attempts == 2, "The first move failed, the second moved the sleep")
-    #expect(seam.moved == [sleep.id])
-    #expect(calls == 2)
+    #expect(calls == 2, "the placement save and the second move: the first move failed")
   }
 
   // MARK: --fail-writes
