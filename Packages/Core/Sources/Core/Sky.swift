@@ -13,7 +13,7 @@ public struct SunTimes: Equatable, Sendable {
   ///
   /// The equations count from midnight UTC of `date`. For the Netherlands, the sunrise and
   /// the sunset fall on the same date in UTC and in local time, also on the days the clock changes.
-  public init(on date: BirthDate) {
+  public init(on date: CalendarDate) {
     let midnight = Double(date.dayNumber) * 86_400
     sunrise = Date(timeIntervalSince1970: midnight + Self.minutes(.rise, midnight: midnight) * 60)
     sunset = Date(timeIntervalSince1970: midnight + Self.minutes(.set, midnight: midnight) * 60)
@@ -87,7 +87,7 @@ public enum SkyPhase: String, CaseIterable, Sendable {
 
   /// The sky at `instant` in `timeZone`, from the sun times of Utrecht. A running sleep does not change it.
   public init(at instant: Date, in timeZone: TimeZone) {
-    let sun = SunTimes(on: BirthDate(instant, in: timeZone))
+    let sun = SunTimes(on: CalendarDate(instant, in: timeZone))
     self =
       switch instant {
       case ..<sun.sunrise.addingTimeInterval(-Self.halfWidth): .night
@@ -101,7 +101,7 @@ public enum SkyPhase: String, CaseIterable, Sendable {
   /// The first phase edge after `instant` in `timeZone`:
   /// sunrise or sunset, minus or plus 30 minutes.
   public static func nextChange(after instant: Date, in timeZone: TimeZone) -> Date {
-    let today = BirthDate(instant, in: timeZone)
+    let today = CalendarDate(instant, in: timeZone)
     let edges = [today, today.adding(days: 1)].flatMap { date in
       let sun = SunTimes(on: date)
       return [sun.sunrise, sun.sunset].flatMap { [$0 - halfWidth, $0 + halfWidth] }

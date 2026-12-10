@@ -29,7 +29,7 @@ extension FamilyStore {
       let year = object.value(forKey: Key.birthYear) as? Int,
       let month = object.value(forKey: Key.birthMonth) as? Int,
       let day = object.value(forKey: Key.birthDay) as? Int,
-      let birthDate = BirthDate(year: year, month: month, day: day)
+      let birthDate = CalendarDate(year: year, month: month, day: day)
     else { return nil }
     return Child(
       id: id, name: object.value(forKey: Key.name) as? String ?? "", birthDate: birthDate,
@@ -55,7 +55,7 @@ extension FamilyStore {
     object.setValue(kind.rawValue, forKey: SleepKey.kind)
   }
 
-  func write(name: String, birthDate: BirthDate, to object: NSManagedObject) {
+  func write(name: String, birthDate: CalendarDate, to object: NSManagedObject) {
     object.setValue(name, forKey: Key.name)
     object.setValue(Int32(birthDate.year), forKey: Key.birthYear)
     object.setValue(Int16(birthDate.month), forKey: Key.birthMonth)

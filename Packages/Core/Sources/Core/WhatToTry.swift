@@ -82,7 +82,7 @@ public struct WhatToTry: Sendable {
   public let isCurrentWeek: Bool
 
   /// The card for `week`. `sleeps` are the sleeps of one child, born on `birthDate`. `nil` for a week with no sleeps.
-  public init?(week: Week, sleeps: [Sleep], birthDate: BirthDate, now: Date, in timeZone: TimeZone) {
+  public init?(week: Week, sleeps: [Sleep], birthDate: CalendarDate, now: Date, in timeZone: TimeZone) {
     let stats = WeekStats(week: week, sleeps: sleeps, birthDate: birthDate, now: now, in: timeZone)
     guard stats.hasSleep else { return nil }
     range = stats.range

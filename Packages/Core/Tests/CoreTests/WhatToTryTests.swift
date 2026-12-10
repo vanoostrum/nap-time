@@ -5,9 +5,9 @@ import Testing
 @Suite struct WhatToTryTests {
   private let child = UUID()
   /// Mila's birthdate: 1 year old in November 2026, so 11–14 h.
-  private let mila = BirthDate(year: 2025, month: 3, day: 12)!
+  private let mila = CalendarDate(year: 2025, month: 3, day: 12)!
   /// The week Mon 2 – Sun 8 Nov 2026.
-  private let week = Week(containing: SleepDay(named: BirthDate(year: 2026, month: 11, day: 2)!))
+  private let week = Week(containing: SleepDay(named: CalendarDate(year: 2026, month: 11, day: 2)!))
   /// Sunday evening, after the week has ended.
   private let sundayEvening = date("2026-11-08T19:30:00+01:00")
   private static let window = BedtimeWindow(
@@ -171,7 +171,7 @@ import Testing
   }
 
   @Test func aChildUnder1GetsNoLateNapTipAndTheBabyTip() throws {
-    let baby = BirthDate(year: 2026, month: 1, day: 10)!
+    let baby = CalendarDate(year: 2026, month: 1, day: 10)!
     // 12–16 h: 19:30 to 06:30 with a 1 h 30 m nap is 12 h 30 m.
     let sleeps = days(5...6) + days(7...8, nap: ("16:00", "17:30"))
     let card = try #require(
@@ -182,7 +182,7 @@ import Testing
 
   /// Review focus 2.
   @Test func aChildWhoTurns1OnThursdayGetsTheRangeFrom1AndTheLateNapTip() throws {
-    let birthday = BirthDate(year: 2025, month: 11, day: 5)!
+    let birthday = CalendarDate(year: 2025, month: 11, day: 5)!
     // 19:30 to 06:30 with a nap from 16:00 to 17:00: 12 h, in 11–14 h but not in 12–16 h on Monday.
     let sleeps = days(2...8, nap: ("16:00", "17:00"))
     let card = try #require(
@@ -245,7 +245,7 @@ import Testing
 
   /// Review focus 3.
   @Test func onlyNapsGiveTheBelowRangeTipWithNoBoldPart() throws {
-    let two = BirthDate(year: 2024, month: 6, day: 1)!
+    let two = CalendarDate(year: 2024, month: 6, day: 1)!
     let naps = (5...8).flatMap { day in
       [
         sleep("2026-11-0\(day)T09:00:00+01:00", "2026-11-0\(day)T10:00:00+01:00", .nap),
@@ -278,8 +278,8 @@ import Testing
   /// Criterion 7.
   @Test func aNapAcross1800AddsWholeToTheDayItStartsIn() throws {
     let nap = sleep("2026-11-03T17:00:00+01:00", "2026-11-03T18:30:00+01:00", .nap)
-    let tuesday = SleepDay(named: BirthDate(year: 2026, month: 11, day: 3)!)
-    let wednesday = SleepDay(named: BirthDate(year: 2026, month: 11, day: 4)!)
+    let tuesday = SleepDay(named: CalendarDate(year: 2026, month: 11, day: 3)!)
+    let wednesday = SleepDay(named: CalendarDate(year: 2026, month: 11, day: 4)!)
     #expect(BedtimeWindow.averageNap(of: [nap], on: [tuesday], now: sundayEvening, in: amsterdam) == 5400)
     #expect(BedtimeWindow.averageNap(of: [nap], on: [wednesday], now: sundayEvening, in: amsterdam) == 0)
     #expect(BedtimeWindow.averageNap(of: [nap], on: [tuesday, wednesday], now: sundayEvening, in: amsterdam) == 2700)

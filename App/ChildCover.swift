@@ -21,7 +21,7 @@ struct ChildCover: View {
 
   let store: FamilyStore
   let kind: Kind
-  let today: BirthDate
+  let today: CalendarDate
   let calendar: Calendar
   let onDone: (Outcome) -> Void
 

@@ -5,7 +5,7 @@ import Testing
 @Suite struct WeekTests {
   private let child = UUID()
   /// Mila's birthdate: 1 year old in November 2026, so 11–14 h.
-  private let mila = BirthDate(year: 2025, month: 3, day: 12)!
+  private let mila = CalendarDate(year: 2025, month: 3, day: 12)!
 
   // MARK: The week of a date
 
@@ -153,7 +153,7 @@ import Testing
 
   /// Review focus 1: the child turns 1 on Thursday 5 November.
   @Test func eachDayIsJudgedWithTheRangeOnThatDay() {
-    let birthDate = BirthDate(year: 2025, month: 11, day: 5)!
+    let birthDate = CalendarDate(year: 2025, month: 11, day: 5)!
     let sleeps = (1...7).map { offset in
       let evening = day(2026, 11, offset)
       return Sleep(
@@ -240,7 +240,7 @@ import Testing
       now: date(now), in: amsterdam)
   }
 
-  private func at(_ date: BirthDate, hour: Int) -> Date {
+  private func at(_ date: CalendarDate, hour: Int) -> Date {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = amsterdam
     return calendar.date(from: DateComponents(year: date.year, month: date.month, day: date.day, hour: hour))!

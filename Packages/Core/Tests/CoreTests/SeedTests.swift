@@ -63,7 +63,7 @@ import Testing
     let children = Seed.partner.children
     #expect(children.map(\.name) == ["Lou", "Mila", "Noah"])
     #expect(children.map(\.onlyOnThisPhone) == [true, false, false])
-    #expect(children[0].birthDate == BirthDate(year: 2024, month: 5, day: 3)!)
+    #expect(children[0].birthDate == CalendarDate(year: 2024, month: 5, day: 3)!)
     #expect(Array(children.dropFirst()) == Seed.family.children)
     #expect(Seed.partner.selectedIndex == 1)
     #expect(
@@ -213,13 +213,13 @@ import Testing
     #expect(weeks.upperBound == week)
   }
 
-  private func milasWeek(_ seed: Seed, monday: BirthDate, now: String) -> WeekStats {
+  private func milasWeek(_ seed: Seed, monday: CalendarDate, now: String) -> WeekStats {
     WeekStats(
       week: Week(containing: SleepDay(named: monday)), sleeps: seedSleeps(seed, childIDs: [0: UUID()]),
       birthDate: seed.children[0].birthDate, now: date(now), in: amsterdam)
   }
 
-  private func milasBedtime(_ seed: Seed, monday: BirthDate) -> UsualBedtime {
+  private func milasBedtime(_ seed: Seed, monday: CalendarDate) -> UsualBedtime {
     let week = Week(containing: SleepDay(named: monday))
     let nights = UsualBedtime.nights(of: seedSleeps(seed, childIDs: [0: UUID()]), during: week, in: amsterdam)
     return UsualBedtime(nights: nights, in: amsterdam)

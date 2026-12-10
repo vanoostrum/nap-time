@@ -70,7 +70,7 @@ public enum SleepTimerRule {
     let calendar = Calendar.gregorian(in: timeZone)
     let hour = calendar.component(.hour, from: sleep.start)
     guard hour < 4 || hour >= 12 else { return nil }
-    let date = BirthDate(sleep.start, in: timeZone)
+    let date = CalendarDate(sleep.start, in: timeZone)
     let day = hour < 4 ? date : date.adding(days: 1)
     let parts = DateComponents(year: day.year, month: day.month, day: day.day, hour: 4)
     guard let scheduled = calendar.date(from: parts), scheduled > now else { return nil }

@@ -4,11 +4,11 @@ import Foundation
 public struct Child: Identifiable, Hashable, Sendable {
   public let id: UUID
   public var name: String
-  public var birthDate: BirthDate
+  public var birthDate: CalendarDate
   /// The image data as the family store keeps it, or `nil` for no photo.
   public var photo: Data?
 
-  public init(id: UUID, name: String, birthDate: BirthDate, photo: Data?) {
+  public init(id: UUID, name: String, birthDate: CalendarDate, photo: Data?) {
     self.id = id
     self.name = name
     self.birthDate = birthDate

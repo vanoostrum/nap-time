@@ -3,8 +3,10 @@ import Foundation
 import Testing
 
 @Suite struct NudgeTests {
-  private let mila = Child(id: UUID(), name: "Mila", birthDate: BirthDate(year: 2025, month: 3, day: 12)!, photo: nil)
-  private let noah = Child(id: UUID(), name: "Noah", birthDate: BirthDate(year: 2022, month: 2, day: 10)!, photo: nil)
+  private let mila = Child(
+    id: UUID(), name: "Mila", birthDate: CalendarDate(year: 2025, month: 3, day: 12)!, photo: nil)
+  private let noah = Child(
+    id: UUID(), name: "Noah", birthDate: CalendarDate(year: 2022, month: 2, day: 10)!, photo: nil)
 
   // MARK: Bedtime nudges (Plan task 1)
 
@@ -243,7 +245,7 @@ import Testing
   @Test func elevenChildrenGiveTheFirst64NudgesByFireDate() {
     let now = date("2026-11-08T12:00:00+01:00")
     let children = (0..<11).map {
-      Child(id: UUID(), name: "Child \($0)", birthDate: BirthDate(year: 2024, month: 1, day: 1)!, photo: nil)
+      Child(id: UUID(), name: "Child \($0)", birthDate: CalendarDate(year: 2024, month: 1, day: 1)!, photo: nil)
     }
     let sleeps = children.flatMap { child in
       [

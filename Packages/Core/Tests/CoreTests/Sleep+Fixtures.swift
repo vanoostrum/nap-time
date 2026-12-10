@@ -12,8 +12,8 @@ func date(_ iso: String) -> Date {
 }
 
 /// A calendar date that exists.
-func day(_ year: Int, _ month: Int, _ day: Int) -> BirthDate {
-  BirthDate(year: year, month: month, day: day)!
+func day(_ year: Int, _ month: Int, _ day: Int) -> CalendarDate {
+  CalendarDate(year: year, month: month, day: day)!
 }
 
 /// An ended sleep of the child `childID`, from `start` to `end`, in ISO 8601.

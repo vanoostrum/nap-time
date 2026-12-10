@@ -51,16 +51,16 @@ public enum SleepKind: String, CaseIterable, Codable, Sendable {
 /// The time from 18:00 on one date to 18:00 on the next, named after the second date (ADR 0006).
 public struct SleepDay: Hashable, Sendable {
   /// The date the sleep day ends on.
-  public let name: BirthDate
+  public let name: CalendarDate
 
-  public init(named name: BirthDate) {
+  public init(named name: CalendarDate) {
     self.name = name
   }
 
   /// The sleep day that holds `instant` in `timeZone`.
   public init(containing instant: Date, in timeZone: TimeZone) {
     let calendar = Calendar.gregorian(in: timeZone)
-    let date = BirthDate(instant, in: timeZone)
+    let date = CalendarDate(instant, in: timeZone)
     name = calendar.component(.hour, from: instant) >= 18 ? date.adding(days: 1) : date
   }
 
@@ -69,7 +69,7 @@ public struct SleepDay: Hashable, Sendable {
     DateInterval(start: Self.sixPM(on: name.adding(days: -1), in: timeZone), end: Self.sixPM(on: name, in: timeZone))
   }
 
-  private static func sixPM(on date: BirthDate, in timeZone: TimeZone) -> Date {
+  private static func sixPM(on date: CalendarDate, in timeZone: TimeZone) -> Date {
     let parts = DateComponents(year: date.year, month: date.month, day: date.day, hour: 18)
     return Calendar.gregorian(in: timeZone).date(from: parts) ?? Date(timeIntervalSince1970: 0)
   }
@@ -81,7 +81,7 @@ public enum SleptToday {
   /// from 18:00 to midnight the sleep day that just ended. Each sleep that starts in that sleep day
   /// counts whole, and a running sleep counts until `now`.
   public static func total(of sleeps: [Sleep], now: Date, in timeZone: TimeZone) -> TimeInterval {
-    let today = BirthDate(now, in: timeZone)
+    let today = CalendarDate(now, in: timeZone)
     return SleepDay(named: today).asleep(startingIn: sleeps, now: now, in: timeZone)
   }
 }

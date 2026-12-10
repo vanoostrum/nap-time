@@ -5,7 +5,7 @@ import Testing
 @Suite struct DaySheetTests {
   private let child = UUID()
   /// Mila's birthdate: 1 year old in November 2026, so 11–14 h.
-  private let mila = BirthDate(year: 2025, month: 3, day: 12)!
+  private let mila = CalendarDate(year: 2025, month: 3, day: 12)!
   /// Sunday 8 November 2026, 19:30: the week of Mon 2 – Sun 8 Nov has ended.
   private let sundayEvening = "2026-11-08T19:30:00+01:00"
 

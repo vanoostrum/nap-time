@@ -129,7 +129,7 @@ public struct DaySheet: Sendable {
   private let range: RecommendedRange
 
   /// `sleeps` are the sleeps of one child, born on `birthDate`.
-  public init(sleepDay: SleepDay, sleeps: [Sleep], birthDate: BirthDate, now: Date, in timeZone: TimeZone) {
+  public init(sleepDay: SleepDay, sleeps: [Sleep], birthDate: CalendarDate, now: Date, in timeZone: TimeZone) {
     self.sleepDay = sleepDay
     let own = sleepDay.sleeps(startingIn: sleeps, in: timeZone)
     items = own.map { sleep in

@@ -57,13 +57,13 @@ public enum Seed: String, CaseIterable, Sendable {
     case .partner:
       [
         SeedChild(
-          name: "Lou", birthDate: BirthDate(year: 2024, month: 5, day: 3)!, drawsPhoto: false, onlyOnThisPhone: true),
+          name: "Lou", birthDate: CalendarDate(year: 2024, month: 5, day: 3)!, drawsPhoto: false, onlyOnThisPhone: true),
         Self.mila, Self.noah,
       ]
     case .longName:
       [
         SeedChild(
-          name: "Maximiliana Rosalind Pepperpot", birthDate: BirthDate(year: 2025, month: 3, day: 12)!,
+          name: "Maximiliana Rosalind Pepperpot", birthDate: CalendarDate(year: 2025, month: 3, day: 12)!,
           drawsPhoto: false)
       ]
     }
@@ -129,9 +129,9 @@ public enum Seed: String, CaseIterable, Sendable {
   }
 
   private static let mila = SeedChild(
-    name: "Mila", birthDate: BirthDate(year: 2025, month: 3, day: 12)!, drawsPhoto: false)
+    name: "Mila", birthDate: CalendarDate(year: 2025, month: 3, day: 12)!, drawsPhoto: false)
   private static let noah = SeedChild(
-    name: "Noah", birthDate: BirthDate(year: 2022, month: 2, day: 10)!, drawsPhoto: true)
+    name: "Noah", birthDate: CalendarDate(year: 2022, month: 2, day: 10)!, drawsPhoto: true)
 
   /// How the phone shares the family.
   public var sharing: FamilySharing {
@@ -184,13 +184,13 @@ public enum Seed: String, CaseIterable, Sendable {
 /// A child of a seed. The data is made up.
 public struct SeedChild: Equatable, Sendable {
   public let name: String
-  public let birthDate: BirthDate
+  public let birthDate: CalendarDate
   /// The app draws a photo for this child, so a screenshot shows a photo. It is not a real photo.
   public let drawsPhoto: Bool
   /// The child is not in the family: on a phone that joined a family, it stays in the private store.
   public let onlyOnThisPhone: Bool
 
-  public init(name: String, birthDate: BirthDate, drawsPhoto: Bool, onlyOnThisPhone: Bool = false) {
+  public init(name: String, birthDate: CalendarDate, drawsPhoto: Bool, onlyOnThisPhone: Bool = false) {
     self.name = name
     self.birthDate = birthDate
     self.drawsPhoto = drawsPhoto

@@ -34,7 +34,7 @@ public enum NudgeID {
   }
 
   /// The bedtime nudge of one child on one evening: "bedtime-", the child id, and the date of the evening's 18:00.
-  public static func bedtime(childID: UUID, evening: BirthDate) -> String {
+  public static func bedtime(childID: UUID, evening: CalendarDate) -> String {
     "bedtime-\(childID.uuidString)-\(evening.year)-\(twoDigits(evening.month))-\(twoDigits(evening.day))"
   }
 
@@ -77,7 +77,7 @@ public enum NudgeSchedule {
   }
 
   private struct Evening {
-    let date: BirthDate
+    let date: CalendarDate
     let bedtime: TimeOfDay
     let fireDate: Date
     let silenceStart: Date
@@ -108,7 +108,7 @@ public enum NudgeSchedule {
       }
   }
 
-  private static func evening(_ date: BirthDate, nights: [Sleep], in timeZone: TimeZone) -> Evening? {
+  private static func evening(_ date: CalendarDate, nights: [Sleep], in timeZone: TimeZone) -> Evening? {
     let window = date.adding(days: -6)...date
     let windowNights = nights.filter { window.contains(SleepDay(containing: $0.start, in: timeZone).name) }
     guard windowNights.count >= nightsNeeded,

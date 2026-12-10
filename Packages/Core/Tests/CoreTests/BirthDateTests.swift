@@ -4,11 +4,11 @@ import Testing
 
 @Suite struct BirthDateTests {
   @Test func refusesDatesThatDoNotExist() {
-    #expect(BirthDate(year: 2025, month: 2, day: 29) == nil)
-    #expect(BirthDate(year: 2024, month: 2, day: 29) != nil)
-    #expect(BirthDate(year: 2025, month: 4, day: 31) == nil)
-    #expect(BirthDate(year: 2025, month: 13, day: 1) == nil)
-    #expect(BirthDate(year: 2025, month: 1, day: 0) == nil)
+    #expect(CalendarDate(year: 2025, month: 2, day: 29) == nil)
+    #expect(CalendarDate(year: 2024, month: 2, day: 29) != nil)
+    #expect(CalendarDate(year: 2025, month: 4, day: 31) == nil)
+    #expect(CalendarDate(year: 2025, month: 13, day: 1) == nil)
+    #expect(CalendarDate(year: 2025, month: 1, day: 0) == nil)
   }
 
   @Test func showsTheDayTheMonthAndTheYear() {
@@ -36,8 +36,8 @@ import Testing
   @Test func readsTheCalendarDateOfAnInstantInTheTimeZone() {
     // 2026-06-20T23:30:00Z is already 21 June in Amsterdam.
     let instant = Date(timeIntervalSince1970: 1_781_998_200)
-    #expect(BirthDate(instant, in: amsterdam) == day(2026, 6, 21))
-    #expect(BirthDate(day(2025, 3, 12).date(in: amsterdam), in: amsterdam) == day(2025, 3, 12))
+    #expect(CalendarDate(instant, in: amsterdam) == day(2026, 6, 21))
+    #expect(CalendarDate(day(2025, 3, 12).date(in: amsterdam), in: amsterdam) == day(2025, 3, 12))
   }
 
   // MARK: Age text
@@ -54,7 +54,7 @@ import Testing
     (day(2025, 3, 12), "Mila is 1 year old"),
     (day(2022, 2, 10), "Mila is 4 years old"),
   ])
-  func ageText(birthDate: BirthDate, expected: String) {
+  func ageText(birthDate: CalendarDate, expected: String) {
     #expect(Age(of: birthDate, on: day(2026, 6, 21)).sentence(name: "Mila") == expected)
   }
 

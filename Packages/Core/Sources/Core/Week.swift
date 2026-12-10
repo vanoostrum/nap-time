@@ -3,7 +3,7 @@ import Foundation
 /// Seven sleep days, from Monday to Sunday.
 public struct Week: Hashable, Comparable, Sendable {
   /// The name of the first sleep day.
-  public let monday: BirthDate
+  public let monday: CalendarDate
 
   /// The week that holds `day`.
   public init(containing day: SleepDay) {
@@ -18,7 +18,7 @@ public struct Week: Hashable, Comparable, Sendable {
   /// The week that the Charts tab opens on: the week of the sleep day named after today's date,
   /// as "slept today" counts. On Sunday from 18:00 to midnight, that is the week that just ended.
   public static func opening(now: Date, in timeZone: TimeZone) -> Week {
-    Week(containing: SleepDay(named: BirthDate(now, in: timeZone)))
+    Week(containing: SleepDay(named: CalendarDate(now, in: timeZone)))
   }
 
   /// The weeks that the arrows reach: from the earlier of the opening week and the week of the first sleep,
@@ -105,7 +105,7 @@ public struct WeekStats: Sendable {
   public let days: [Day]
 
   /// `sleeps` are the sleeps of one child, born on `birthDate`.
-  public init(week: Week, sleeps: [Sleep], birthDate: BirthDate, now: Date, in timeZone: TimeZone) {
+  public init(week: Week, sleeps: [Sleep], birthDate: CalendarDate, now: Date, in timeZone: TimeZone) {
     self.week = week
     days = week.days.map { sleepDay in
       let own = sleepDay.sleeps(startingIn: sleeps, in: timeZone)
@@ -146,7 +146,7 @@ public struct WeekStats: Sendable {
   }
 }
 
-extension BirthDate {
+extension CalendarDate {
   /// 0 for Monday to 6 for Sunday.
   var weekdayFromMonday: Int {
     // 1 January 1970 was a Thursday.
