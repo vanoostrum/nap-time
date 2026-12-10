@@ -272,33 +272,6 @@ button, input, select { font-family: inherit; }
 .sunrise .link { color: var(--white); }
 .status-link { color: inherit; text-decoration: none; }
 
-/* The short-lived "Adjust" button after a tap. */
-.adjust {
-  width: 100%;
-  height: 72px;
-  border-radius: 999px;
-  border: var(--ring) solid currentColor;
-  background: var(--white);
-  color: var(--navy);
-  font-size: 24px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-.adjust .countdown { font-size: 17px; font-weight: 700; opacity: 0.7; }
-.night .adjust { background: var(--night-tab); color: var(--cream); }
-
-.saved {
-  align-self: center;
-  border-radius: 999px;
-  background: var(--white);
-  padding: 4px 16px;
-  font-size: 17px;
-  font-weight: 700;
-}
-
 /* ---------- Tabs ---------- */
 
 .tabs {
@@ -506,7 +479,6 @@ a.danger { text-decoration: none; }
 .list .item .small { font-size: 15px; }
 .list .item .avatar { width: 40px; height: 40px; font-size: 18px; }
 .chev { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: var(--navy); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.list .item .chev { width: 18px; height: 18px; fill: none; stroke: var(--navy); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .section-title { font-size: 18px; font-weight: 800; padding-left: 6px; }
 
 /* ---------- Lock Screen Live Activity ---------- */
@@ -578,7 +550,6 @@ a.danger { text-decoration: none; }
 .field .hint.problem { color: var(--too-little); font-weight: 700; }
 
 /* Share the family: a child that is only on this phone, and joining a family */
-.avatar.three { background: #c9b6ff; }
 .list .item .tag { align-self: flex-start; margin-top: 4px; border-radius: 999px; background: var(--track); padding: 1px 10px; font-size: 13px; font-weight: 700; color: #5a6f88; }
 .spinner {
   width: 120px; height: 120px; border-radius: 50%;
