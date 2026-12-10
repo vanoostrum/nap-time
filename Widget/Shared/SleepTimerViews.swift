@@ -19,7 +19,6 @@ struct SleepTimerFace {
   var heading: String { ChildStatus.heading(name: name, isSleeping: true) }
   var since: String { "since \(ClockTime.text(start, in: timeZone))" }
   var initial: String { ChildName.initial(of: name) }
-  var isNight: Bool { kind == .night }
 
   /// "8:28:14" from 1 hour, "45:12" under 1 hour, counting up from the start.
   var timer: Text {
