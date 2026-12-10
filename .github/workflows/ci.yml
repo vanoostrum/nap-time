@@ -53,8 +53,8 @@ jobs:
       # The metric report's tests run the real SwiftLint (CRAFT-118).
       - name: Install SwiftLint
         run: bash scripts/install-swiftlint.sh
-      # A wrong skip would drop every UI test, so the change script has its own tests (ADR 0003).
-      - name: Test the change script
+      # The tests of the scripts in scripts/. A wrong skip in ci_changes.py would drop every UI test (ADR 0003).
+      - name: Test the scripts
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_*.py'
 
   # Prints the metric report of the PR head for the build review. Not a required check (CRAFT-118).

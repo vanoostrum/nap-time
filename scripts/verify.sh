@@ -48,6 +48,6 @@ run "Install SwiftLint" bash scripts/install-swiftlint.sh
 run "Lint" swift format lint --strict --recursive .
 run "Build Core" swift build --package-path Packages/Core
 run "Test Core" swift test --package-path Packages/Core
-run "Test the change script" env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_*.py'
+run "Test the scripts" env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_*.py'
 run "Metric report" python3 scripts/metric_report.py
 echo "verify: PASS"
