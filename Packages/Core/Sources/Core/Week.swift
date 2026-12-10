@@ -145,21 +145,3 @@ public struct WeekStats: Sendable {
     return "\(inRangeCount) of \(count) day\(count == 1 ? "" : "s")"
   }
 }
-
-extension CalendarDate {
-  /// 0 for Monday to 6 for Sunday.
-  var weekdayFromMonday: Int {
-    // 1 January 1970 was a Thursday.
-    ((dayNumber + 3) % 7 + 7) % 7
-  }
-
-  /// "Monday".
-  var weekdayName: String {
-    ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][weekdayFromMonday]
-  }
-
-  /// "Nov".
-  var shortMonth: String {
-    ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1]
-  }
-}

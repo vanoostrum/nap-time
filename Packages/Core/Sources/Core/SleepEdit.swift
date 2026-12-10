@@ -98,15 +98,10 @@ public struct SleepStartValues: Hashable, Sendable {
 
 /// A time on the sleep form.
 public enum SleepFormTime {
-  private static let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-  private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-
   /// "Sun 21 Jun · 09:00", in `timeZone`.
   public static func text(_ instant: Date, in timeZone: TimeZone) -> String {
-    let parts = Calendar.gregorian(in: timeZone).dateComponents([.weekday, .day, .month], from: instant)
-    let weekday = weekdays[((parts.weekday ?? 1) - 1) % 7]
-    let month = months[((parts.month ?? 1) - 1) % 12]
-    return "\(weekday) \(parts.day ?? 1) \(month) · \(ClockTime.text(instant, in: timeZone))"
+    let date = CalendarDate(instant, in: timeZone)
+    return "\(date.shortWeekdayName) \(date.day) \(date.shortMonth) · \(ClockTime.text(instant, in: timeZone))"
   }
 }
 

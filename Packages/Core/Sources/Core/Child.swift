@@ -44,3 +44,11 @@ public enum SelectedChild {
     return children.first?.id
   }
 }
+
+/// The second line of a child's row in Settings.
+public enum ChildRow {
+  /// "1 year · 11–14 h": the age, as the age text of "Add a child" gives it, and the recommended range.
+  public static func text(birthDate: CalendarDate, today: CalendarDate) -> String {
+    "\(Age(of: birthDate, on: today).text) · \(RecommendedRange(birthDate: birthDate, on: today))"
+  }
+}

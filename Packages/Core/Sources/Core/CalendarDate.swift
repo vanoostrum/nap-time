@@ -44,7 +44,7 @@ public struct CalendarDate: Hashable, Comparable, Sendable, CustomStringConverti
 
   /// "12 March 2025".
   public var description: String {
-    "\(day) \(Self.monthNames[month - 1]) \(year)"
+    "\(day) \(monthName) \(year)"
   }
 
   public static func < (lhs: CalendarDate, rhs: CalendarDate) -> Bool {
@@ -63,6 +63,12 @@ public struct CalendarDate: Hashable, Comparable, Sendable, CustomStringConverti
 
   /// Days since 1 January 1970.
   var dayNumber: Int { Self.dayNumber(year: year, month: month, day: day) }
+
+  /// 0 for Monday to 6 for Sunday.
+  var weekdayFromMonday: Int {
+    // 1 January 1970 was a Thursday.
+    ((dayNumber + 3) % 7 + 7) % 7
+  }
 
   static func daysIn(year: Int, month: Int) -> Int {
     switch month {
@@ -104,9 +110,4 @@ public struct CalendarDate: Hashable, Comparable, Sendable, CustomStringConverti
     let month = mp < 10 ? mp + 3 : mp - 9
     self.init(uncheckedYear: yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month: month, day: day)
   }
-
-  private static let monthNames = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-  ]
 }
