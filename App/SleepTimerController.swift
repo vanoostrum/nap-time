@@ -84,7 +84,7 @@ final class SleepTimerController {
     do {
       if let showsFrom = attributes.showsFrom {
         let alert = AlertConfiguration(
-          title: ChildStatus.heading(name: attributes.childName, isSleeping: true),
+          title: "\(ChildStatus.heading(name: attributes.childName, isSleeping: true))",
           body: "Timer since \(ClockTime.text(state.start, in: .current))",
           sound: .named(Self.silence))
         _ = try Activity.request(
