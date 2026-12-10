@@ -55,7 +55,7 @@ final class ChartsFlowTests: XCTestCase {
     XCTAssertEqual(driver.barValues, ["too little"])
   }
 
-  /// Review focus 5: Charts opens on the selected child's current week, not the week the parent last looked at.
+  /// Charts opens on the selected child's current week, not the week the parent last looked at.
   @MainActor
   func testChartsOpensOnTheCurrentWeekOfTheSelectedChild() throws {
     let driver = AppDriver.launch(seed: .weekToday, now: "2026-11-11T10:00:00+01:00")

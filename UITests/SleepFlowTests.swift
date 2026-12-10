@@ -47,7 +47,7 @@ final class SleepFlowTests: XCTestCase {
     XCTAssertEqual(evening.button("Sleep time").label, "Mila fell asleep")
   }
 
-  /// Review focus 3: two fast taps make one running sleep. The second tap must not hit "Wake up".
+  /// Two fast taps make one running sleep. The second tap must not hit "Wake up".
   @MainActor
   func testADoubleTapOnNapTimeStartsOneSleep() throws {
     let driver = AppDriver.launch(seed: .family)
@@ -71,7 +71,7 @@ final class SleepFlowTests: XCTestCase {
     driver.waitForSky(.day)
   }
 
-  /// Review focus 5: by day, Noah is awake while Mila naps, so Noah's button says "Nap time".
+  /// By day, Noah is awake while Mila naps, so Noah's button says "Nap time".
   @MainActor
   func testNoahShowsNapTimeWhileMilaNaps() throws {
     let driver = AppDriver.launch(seed: .napping, now: "2026-06-21T13:50:00+02:00")

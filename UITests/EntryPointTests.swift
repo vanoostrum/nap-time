@@ -458,7 +458,7 @@ final class EntryPointTests: XCTestCase {
     try SleepTimerRender.attach(SleepTimerRender.island(face), as: "dynamic-island", to: self)
   }
 
-  /// Criterion 3: the sheet of a counted day, from Tuesday's bar.
+  /// `day-sheet`: the sheet of a counted day, from Tuesday's bar. Page `charts/day-sheet.html`.
   @MainActor
   func testDaySheet() throws {
     let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
@@ -476,7 +476,7 @@ final class EntryPointTests: XCTestCase {
     driver.attachScreenshot("day-sheet", to: self)
   }
 
-  /// Criterion 4: the sheet of the current day, from Wednesday's striped bar.
+  /// `day-sheet-today`: the sheet of the current day, from Wednesday's striped bar. Page `charts/day-sheet-today.html`.
   @MainActor
   func testDaySheetToday() throws {
     let driver = AppDriver.launch(seed: .weekToday, now: "2026-11-11T10:00:00+01:00")
@@ -489,7 +489,8 @@ final class EntryPointTests: XCTestCase {
     driver.attachScreenshot("day-sheet-today", to: self)
   }
 
-  /// Criterion 5: the sheet of a past day with no sleeps, from Noah's Monday row.
+  /// `day-sheet-empty`: the sheet of a past day with no sleeps, from Noah's Monday row.
+  /// Page `charts/day-sheet-empty.html`.
   @MainActor
   func testDaySheetEmpty() throws {
     let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
@@ -520,7 +521,7 @@ final class EntryPointTests: XCTestCase {
   }
 
   /// `what-to-try-keep-logging`: the Charts tab of the current week with 2 counted days, scrolled to the end.
-  /// Page `charts/keep-logging.html`. Then "Add a sleep from earlier" opens Add sleep from now (criterion 3).
+  /// Page `charts/keep-logging.html`.
   @MainActor
   func testWhatToTryKeepLogging() throws {
     let driver = AppDriver.launch(seed: .weekToday, now: "2026-11-11T10:00:00+01:00")

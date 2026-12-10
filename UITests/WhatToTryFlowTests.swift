@@ -10,7 +10,7 @@ final class WhatToTryFlowTests: XCTestCase {
   private let threeDaysSoFar =
     "Keep logging. With sleeps on 4 days of the week, Nap Time shows what to try for Mila. 3 of 4 days so far."
 
-  /// Review focus 5 and criterion 11: a sleep added to a fourth day shows a tip at once,
+  /// A sleep added to a fourth day shows a tip at once,
   /// and its delete turns the card back into the keep-logging card at once.
   @MainActor
   func testAddingAndDeletingASleepSwitchesBetweenATipAndKeepLogging() throws {
@@ -50,7 +50,7 @@ final class WhatToTryFlowTests: XCTestCase {
     XCTAssertTrue(driver.button("Add a sleep from earlier").exists)
   }
 
-  /// Criterion 3 on an earlier week: "Add a sleep from earlier" starts inside that week's Sunday sleep day.
+  /// On an earlier week, "Add a sleep from earlier" starts inside that week's Sunday sleep day.
   @MainActor
   func testAddASleepFromEarlierOnAnEarlierWeek() throws {
     let driver = AppDriver.launch(seed: .family, now: "2026-06-21T19:30:00+02:00")
