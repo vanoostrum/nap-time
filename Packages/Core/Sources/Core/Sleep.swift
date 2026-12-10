@@ -21,6 +21,11 @@ public struct Sleep: Identifiable, Hashable, Sendable {
 
   /// A sleep shorter than this is not kept: "Wake up" deletes it.
   public static let shortest: TimeInterval = 60
+
+  /// The order of sleeps that both phones agree on: the earliest start first, then the lowest id.
+  static func startsFirst(_ a: Sleep, _ b: Sleep) -> Bool {
+    a.start != b.start ? a.start < b.start : a.id.uuidString < b.id.uuidString
+  }
 }
 
 /// A night or a nap.
@@ -55,7 +60,7 @@ public struct SleepDay: Hashable, Sendable {
   /// The sleep day that holds `instant` in `timeZone`.
   public init(containing instant: Date, in timeZone: TimeZone) {
     let calendar = Calendar.gregorian(in: timeZone)
-    let date = BirthDate(instant, in: calendar)
+    let date = BirthDate(instant, in: timeZone)
     name = calendar.component(.hour, from: instant) >= 18 ? date.adding(days: 1) : date
   }
 
@@ -76,7 +81,7 @@ public enum SleptToday {
   /// from 18:00 to midnight the sleep day that just ended. Each sleep that starts in that sleep day
   /// counts whole, and a running sleep counts until `now`.
   public static func total(of sleeps: [Sleep], now: Date, in timeZone: TimeZone) -> TimeInterval {
-    let today = BirthDate(now, in: Calendar.gregorian(in: timeZone))
+    let today = BirthDate(now, in: timeZone)
     return SleepDay(named: today).asleep(startingIn: sleeps, now: now, in: timeZone)
   }
 }

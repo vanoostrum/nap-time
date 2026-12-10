@@ -196,7 +196,8 @@ struct ChildFormView: View {
         .padding(.leading, 6)
       Button {
         nameIsFocused = false
-        draftDate = BirthDateLimits.wheelStart(chosen: birthDate, today: today, limits: limits).date(in: calendar)
+        draftDate = BirthDateLimits.wheelStart(chosen: birthDate, today: today, limits: limits).date(
+          in: calendar.timeZone)
         showsDatePicker = true
       } label: {
         HStack {
@@ -250,13 +251,13 @@ struct ChildFormView: View {
     WheelSheet(
       calendar: calendar,
       onDone: {
-        birthDate = BirthDate(draftDate, in: calendar)
+        birthDate = BirthDate(draftDate, in: calendar.timeZone)
         showsDatePicker = false
       },
       picker: {
         DatePicker(
           "Birthdate", selection: $draftDate,
-          in: limits.lowerBound.date(in: calendar)...limits.upperBound.date(in: calendar),
+          in: limits.lowerBound.date(in: calendar.timeZone)...limits.upperBound.date(in: calendar.timeZone),
           displayedComponents: .date)
       })
   }

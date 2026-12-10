@@ -97,7 +97,7 @@ public enum SkyPhase: String, CaseIterable, Sendable {
 
   /// The sky at `instant` in `timeZone`, from the sun times of Utrecht. A running sleep does not change it.
   public init(at instant: Date, in timeZone: TimeZone) {
-    let sun = SunTimes(on: BirthDate(instant, in: Calendar.gregorian(in: timeZone)))
+    let sun = SunTimes(on: BirthDate(instant, in: timeZone))
     self =
       switch instant {
       case ..<sun.sunrise.addingTimeInterval(-Self.halfWidth): .night
@@ -111,7 +111,7 @@ public enum SkyPhase: String, CaseIterable, Sendable {
   /// The first phase edge after `instant` in `timeZone`:
   /// sunrise or sunset, minus or plus 30 minutes.
   public static func nextChange(after instant: Date, in timeZone: TimeZone) -> Date {
-    let today = BirthDate(instant, in: Calendar.gregorian(in: timeZone))
+    let today = BirthDate(instant, in: timeZone)
     let edges = [today, today.adding(days: 1)].flatMap { date in
       let sun = SunTimes(on: date)
       return [sun.sunrise, sun.sunset].flatMap { [$0 - halfWidth, $0 + halfWidth] }

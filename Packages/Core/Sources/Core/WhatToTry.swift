@@ -134,19 +134,11 @@ public struct WhatToTry: Sendable {
   private static func lastNapEndsLate(
     on day: SleepDay, bedtime: TimeOfDay, sleeps: [Sleep], now: Date, in timeZone: TimeZone
   ) -> Bool {
-    let interval = day.interval(in: timeZone)
-    let lastNap =
-      sleeps
-      .filter { $0.kind == .nap && $0.start >= interval.start && $0.start < interval.end }
-      .max { $0.start < $1.start }
+    let lastNap = day.sleeps(startingIn: sleeps, in: timeZone).filter { $0.kind == .nap }.max { $0.start < $1.start }
     guard let lastNap else { return false }
     // The bedtime after the day: on its named date, or on the next date for a bedtime after midnight.
-    let date = bedtime.seconds >= 12 * 3600 ? day.name : day.name.adding(days: 1)
-    let seconds = Int(bedtime.seconds)
-    let parts = DateComponents(
-      year: date.year, month: date.month, day: date.day, hour: seconds / 3600, minute: seconds / 60 % 60,
-      second: seconds % 60)
-    guard let bedtimeInstant = Calendar.gregorian(in: timeZone).date(from: parts) else { return false }
+    let bedtimeInstant = day.name.instant(
+      afterNoon: TimeOfDay(seconds: bedtime.seconds - 12 * 3600).seconds, in: timeZone)
     return bedtimeInstant.timeIntervalSince(lastNap.end ?? now) < 3 * 3600
   }
 

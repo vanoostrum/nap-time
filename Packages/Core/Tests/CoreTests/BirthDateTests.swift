@@ -33,13 +33,11 @@ import Testing
     #expect(day(2026, 6, 21).subtracting(years: 7) == day(2019, 6, 21))
   }
 
-  @Test func readsTheCalendarDateOfAnInstantInTheTimeZone() throws {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = try #require(TimeZone(identifier: "Europe/Amsterdam"))
+  @Test func readsTheCalendarDateOfAnInstantInTheTimeZone() {
     // 2026-06-20T23:30:00Z is already 21 June in Amsterdam.
     let instant = Date(timeIntervalSince1970: 1_781_998_200)
-    #expect(BirthDate(instant, in: calendar) == day(2026, 6, 21))
-    #expect(BirthDate(day(2025, 3, 12).date(in: calendar), in: calendar) == day(2025, 3, 12))
+    #expect(BirthDate(instant, in: amsterdam) == day(2026, 6, 21))
+    #expect(BirthDate(day(2025, 3, 12).date(in: amsterdam), in: amsterdam) == day(2025, 3, 12))
   }
 
   // MARK: Age text

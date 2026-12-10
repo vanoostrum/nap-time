@@ -79,7 +79,7 @@ struct RootView: View {
     if case .test(let environment) = mode { environment.now } else { nil }
   }
 
-  private var today: BirthDate { BirthDate(fixedNow ?? Date(), in: calendar) }
+  private var today: BirthDate { BirthDate(fixedNow ?? Date(), in: calendar.timeZone) }
 
   var body: some View {
     content

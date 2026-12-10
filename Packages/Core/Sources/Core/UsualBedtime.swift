@@ -30,9 +30,7 @@ public struct TimeOfDay: Hashable, Sendable, CustomStringConvertible {
   /// "06:55". Seconds are dropped.
   public var description: String {
     let minutes = Int(seconds / 60)
-    let hour = minutes / 60
-    let minute = minutes % 60
-    return "\(hour < 10 ? "0" : "")\(hour):\(minute < 10 ? "0" : "")\(minute)"
+    return "\(twoDigits(minutes / 60)):\(twoDigits(minutes % 60))"
   }
 }
 

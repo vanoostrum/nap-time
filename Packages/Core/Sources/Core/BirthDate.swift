@@ -17,20 +17,29 @@ public struct BirthDate: Hashable, Comparable, Sendable, CustomStringConvertible
     self.day = day
   }
 
-  /// The calendar date of an instant, in the time zone of `calendar`.
-  public init(_ date: Date, in calendar: Calendar) {
-    var gregorian = Calendar(identifier: .gregorian)
-    gregorian.timeZone = calendar.timeZone
-    let parts = gregorian.dateComponents([.year, .month, .day], from: date)
+  /// The calendar date of an instant in `timeZone`.
+  public init(_ instant: Date, in timeZone: TimeZone) {
+    let parts = Calendar.gregorian(in: timeZone).dateComponents([.year, .month, .day], from: instant)
     self.init(dayNumber: Self.dayNumber(year: parts.year ?? 1970, month: parts.month ?? 1, day: parts.day ?? 1))
   }
 
-  /// The start of this date in the time zone of `calendar`.
-  public func date(in calendar: Calendar) -> Date {
-    var gregorian = Calendar(identifier: .gregorian)
-    gregorian.timeZone = calendar.timeZone
+  /// The start of this date in `timeZone`.
+  public func date(in timeZone: TimeZone) -> Date {
     let parts = DateComponents(year: year, month: month, day: day)
-    return gregorian.date(from: parts) ?? Date(timeIntervalSince1970: 0)
+    return Calendar.gregorian(in: timeZone).date(from: parts) ?? Date(timeIntervalSince1970: 0)
+  }
+
+  /// The instant `afterNoon` of wall-clock time after 12:00 on this date, in `timeZone`. A time in the gap of the
+  /// change to summer time moves to the end of the gap, and a time in the repeated hour takes its first occurrence.
+  func instant(afterNoon: TimeInterval, in timeZone: TimeZone) -> Date {
+    let day: TimeInterval = 24 * 3600
+    let total = 12 * 3600 + afterNoon
+    let midnight = adding(days: Int(total / day)).date(in: timeZone)
+    let minutes = Int(total.truncatingRemainder(dividingBy: day) / 60)
+    let parts = DateComponents(hour: minutes / 60, minute: minutes % 60, second: 0)
+    return Calendar.gregorian(in: timeZone).nextDate(
+      after: midnight.addingTimeInterval(-1), matching: parts, matchingPolicy: .nextTime, repeatedTimePolicy: .first,
+      direction: .forward) ?? midnight
   }
 
   /// "12 March 2025".

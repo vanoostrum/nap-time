@@ -70,7 +70,7 @@ public enum SleepTimerRule {
     let calendar = Calendar.gregorian(in: timeZone)
     let hour = calendar.component(.hour, from: sleep.start)
     guard hour < 4 || hour >= 12 else { return nil }
-    let date = BirthDate(sleep.start, in: calendar)
+    let date = BirthDate(sleep.start, in: timeZone)
     let day = hour < 4 ? date : date.adding(days: 1)
     let parts = DateComponents(year: day.year, month: day.month, day: day.day, hour: 4)
     guard let scheduled = calendar.date(from: parts), scheduled > now else { return nil }
@@ -87,11 +87,7 @@ public enum SleepTimerRule {
     timers: [SleepTimerSnapshot], runningSleeps: [Sleep], now: Date, timeZone: TimeZone
   ) -> [SleepTimerChange] {
     var changes: [SleepTimerChange] = []
-    var children: [UUID] = []
-    for timer in timers where !children.contains(timer.childID) {
-      children.append(timer.childID)
-    }
-    for child in children {
+    for child in timers.map(\.childID).uniqued() {
       let running = runningSleeps.filter { $0.childID == child && $0.isRunning }
       let childTimers = timers.filter { $0.childID == child }
       let withRunningID = childTimers.filter { timer in running.contains { $0.id == timer.sleepID } }
@@ -135,9 +131,7 @@ public enum SleepTimerRule {
   ) -> SleepTimerChange? {
     let followed =
       running.first { $0.id == timer.sleepID }
-      ?? running.filter { $0.start <= timer.start }.min { a, b in
-        a.start != b.start ? a.start < b.start : a.id.uuidString < b.id.uuidString
-      }
+      ?? running.filter { $0.start <= timer.start }.min(by: Sleep.startsFirst)
     guard let sleep = followed else { return .end(id: timer.id) }
     let showsFrom = start(for: sleep, now: now, timeZone: timeZone)
     // A timer that shows already counts as now.

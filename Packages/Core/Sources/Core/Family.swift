@@ -267,11 +267,9 @@ public enum SleepMerge {
   /// kind. It ends at the latest end of the ended sleeps in the group, and it runs only when every sleep in the group
   /// runs. The merges are in the order of the kept sleeps' starts; the deleted ids are in the order of their starts.
   public static func merges(of sleeps: [Sleep]) -> [Merge] {
-    let ordered = sleeps.sorted { a, b in
-      a.start != b.start ? a.start < b.start : a.id.uuidString < b.id.uuidString
-    }
+    let ordered = sleeps.sorted(by: Sleep.startsFirst)
     var merges: [Merge] = []
-    for childID in orderedUnique(ordered.map(\.childID)) {
+    for childID in ordered.map(\.childID).uniqued() {
       var group: [Sleep] = []
       // The end of the group so far; `nil` while the group holds a running sleep.
       var groupEnd: Date?
@@ -298,10 +296,5 @@ public enum SleepMerge {
     guard group.count > 1, var kept = group.first else { return nil }
     kept.end = group.compactMap(\.end).max()
     return Merge(kept: kept, deleted: group.dropFirst().map(\.id))
-  }
-
-  private static func orderedUnique(_ ids: [UUID]) -> [UUID] {
-    var seen = Set<UUID>()
-    return ids.filter { seen.insert($0).inserted }
   }
 }

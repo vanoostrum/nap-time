@@ -18,7 +18,7 @@ public struct Week: Hashable, Comparable, Sendable {
   /// The week that the Charts tab opens on: the week of the sleep day named after today's date,
   /// as "slept today" counts. On Sunday from 18:00 to midnight, that is the week that just ended.
   public static func opening(now: Date, in timeZone: TimeZone) -> Week {
-    Week(containing: SleepDay(named: BirthDate(now, in: Calendar.gregorian(in: timeZone))))
+    Week(containing: SleepDay(named: BirthDate(now, in: timeZone)))
   }
 
   /// The weeks that the arrows reach: from the earlier of the opening week and the week of the first sleep,

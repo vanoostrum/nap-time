@@ -118,30 +118,13 @@ public enum NudgeSchedule {
     let isBefore1800 = afterNoon < 6 * 3600
     return Evening(
       date: date, bedtime: bedtime,
-      fireDate: wallClock(date, afterNoon: afterNoon + 3600, timeZone: timeZone),
-      silenceStart: wallClock(date, afterNoon: isBefore1800 ? afterNoon : 6 * 3600, timeZone: timeZone),
+      fireDate: date.instant(afterNoon: afterNoon + 3600, in: timeZone),
+      silenceStart: date.instant(afterNoon: isBefore1800 ? afterNoon : 6 * 3600, in: timeZone),
       since: isBefore1800 ? bedtime : TimeOfDay(hour: 18, minute: 0))
   }
 
-  /// The instant `afterNoon` of wall-clock time after 12:00 on `date`. A time in the gap of the change to summer
-  /// time moves to the end of the gap, and a time in the repeated hour takes its first occurrence.
-  private static func wallClock(_ date: BirthDate, afterNoon: TimeInterval, timeZone: TimeZone) -> Date {
-    let day: TimeInterval = 24 * 3600
-    let total = 12 * 3600 + afterNoon
-    let calendar = Calendar.gregorian(in: timeZone)
-    let midnight = date.adding(days: Int(total / day)).date(in: calendar)
-    let minutes = Int(total.truncatingRemainder(dividingBy: day) / 60)
-    let parts = DateComponents(hour: minutes / 60, minute: minutes % 60, second: 0)
-    return calendar.nextDate(
-      after: midnight.addingTimeInterval(-1), matching: parts, matchingPolicy: .nextTime, repeatedTimePolicy: .first,
-      direction: .forward) ?? midnight
-  }
-
   private static func longSleepNudge(_ child: Child, _ sleeps: [Sleep], now: Date) -> Nudge? {
-    let earliest = sleeps.filter(\.isRunning).min { a, b in
-      a.start != b.start ? a.start < b.start : a.id.uuidString < b.id.uuidString
-    }
-    guard let sleep = earliest else { return nil }
+    guard let sleep = sleeps.filter(\.isRunning).min(by: Sleep.startsFirst) else { return nil }
     let fireDate = sleep.start.addingTimeInterval(longSleep)
     guard fireDate > now else { return nil }
     return Nudge(

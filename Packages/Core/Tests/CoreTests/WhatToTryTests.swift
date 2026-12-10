@@ -194,6 +194,31 @@ import Testing
     #expect(card.generalTips[2] == "End the last nap at least 3 hours before bedtime.")
   }
 
+  /// Review focus 1. The usual bedtime 02:30 of sleep day 27 March 2027 falls in the hour that the change to summer
+  /// time skips, so the bedtime moves to 03:00 +02:00, as for the bedtime nudge. A nap that ends at 23:15 +01:00
+  /// ends 2 h 45 m before it: late. With the bedtime at 03:30 +02:00, that nap would not be late.
+  @Test func aBedtimeInTheSkippedHourMovesToTheEndOfTheGap() throws {
+    // 7 h of night and a 4 h nap: 11 h.
+    let early = (22...25).flatMap { day in
+      [
+        sleep("2027-03-\(day)T02:30:00+01:00", "2027-03-\(day)T09:30:00+01:00", .night),
+        sleep("2027-03-\(day)T13:00:00+01:00", "2027-03-\(day)T17:00:00+01:00", .nap),
+      ]
+    }
+    // 5 h of night and a nap of 6 h 45 m or 6 h 15 m: 11 h 45 m and 11 h 15 m.
+    let late = [
+      sleep("2027-03-26T02:30:00+01:00", "2027-03-26T07:30:00+01:00", .night),
+      sleep("2027-03-26T17:00:00+01:00", "2027-03-26T23:45:00+01:00", .nap),
+      sleep("2027-03-27T02:30:00+01:00", "2027-03-27T07:30:00+01:00", .night),
+      sleep("2027-03-27T17:00:00+01:00", "2027-03-27T23:15:00+01:00", .nap),
+    ]
+    let gapWeek = Week(containing: SleepDay(named: day(2027, 3, 27)))
+    let card = try #require(
+      WhatToTry(
+        week: gapWeek, sleeps: early + late, birthDate: mila, now: date("2027-03-28T20:00:00+02:00"), in: amsterdam))
+    #expect(card.content == .tip(.lateNap(days: 2)))
+  }
+
   /// A usual bedtime of 19:47:30 counts as 19:50, so a nap that ends at 16:50 is not late.
   @Test func aNapThatEnds3HoursBeforeTheRoundedBedtimeIsNotLate() throws {
     let sleeps = days(5...8, bedtimes: ["19:45", "19:50", "19:45", "19:50"], nap: ("15:20", "16:50"))
