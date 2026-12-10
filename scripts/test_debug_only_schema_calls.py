@@ -50,6 +50,8 @@ class DebugOnlySchemaCallTests(unittest.TestCase):
     def test_a_call_outside_debug_is_found(self):
         source = "#if DEBUG\n  a()\n#else\n  let share = CKShare(recordZoneID: id)\n#endif\n"
         self.assertEqual(self.calls_in(source, "CKShare(recordZoneID:"), [(4, False)])
+
+    def test_a_call_inside_debug_is_marked_debug(self):
         source = "#if DEBUG\n  try await database.modifyRecordZones(saving: [zone], deleting: [])\n#endif\n"
         self.assertEqual(self.calls_in(source, "modifyRecordZones("), [(2, True)])
 

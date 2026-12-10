@@ -13,7 +13,10 @@ import zlib
 
 from release_check import (
     APP,
+    APP_ENTITLEMENTS,
+    REPO,
     WIDGET,
+    WIDGET_ENTITLEMENTS,
     check_archive,
     check_archived_entitlements,
     check_entitlements,
@@ -23,8 +26,16 @@ from release_check import (
     marketing_version,
 )
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
+WIDGET_BUNDLE = f"{APP}/PlugIns/{WIDGET}"
 PROJECT_VERSION = marketing_version(REPO / "project.yml")
+
+
+def assert_missing(test, errors, expected):
+    """errors holds one "is missing" error for each (bundle, key) of expected, and no other error."""
+    test.assertEqual(len(errors), len(expected), errors)
+    for bundle, key in expected:
+        with test.subTest(bundle=bundle, key=key):
+            test.assertTrue(any(e.startswith(f"{bundle}: {key} is missing") for e in errors), errors)
 
 
 def app_info(**changes):
@@ -145,8 +156,8 @@ class ArchiveTests(unittest.TestCase):
         errors = check_archive(app_info(), widget_info(CFBundleVersion="1"), "1.0.0", "42")
         self.assertIn(WIDGET, errors[0])
 
-    def test_the_version_comes_from_project_yml(self):
-        self.assertEqual(marketing_version(REPO / "project.yml"), "1.0.1")
+    def test_the_committed_project_yml_has_a_readable_version(self):
+        self.assertRegex(marketing_version(REPO / "project.yml"), r"^\d+(\.\d+){1,2}$")
 
     def test_the_archive_command_reads_the_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -222,12 +233,34 @@ class EntitlementTests(unittest.TestCase):
 
     def test_an_empty_signature_fails_for_every_key(self):
         errors = check_entitlements({}, {})
-        self.assertEqual(len(errors), 8, errors)
+        expected = [(APP, key) for key in APP_ENTITLEMENTS] + [(WIDGET_BUNDLE, key) for key in WIDGET_ENTITLEMENTS]
+        assert_missing(self, errors, expected)
 
     def test_the_entitlements_command_fails_with_no_ipa(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(main(["entitlements", "/no/such/NapTime.ipa"]), 1)
+
+
+class MarketingVersionTests(unittest.TestCase):
+    QUOTED = "2.3.4"
+    UNQUOTED = "5.6"
+
+    def version_of(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            project_yml = pathlib.Path(tmp) / "project.yml"
+            project_yml.write_text(text)
+            return marketing_version(project_yml)
+
+    def test_a_quoted_version_is_read(self):
+        self.assertEqual(self.version_of(f'settings:\n  base:\n    MARKETING_VERSION: "{self.QUOTED}"\n'), self.QUOTED)
+
+    def test_an_unquoted_version_is_read(self):
+        self.assertEqual(self.version_of(f"settings:\n  base:\n    MARKETING_VERSION: {self.UNQUOTED}\n"), self.UNQUOTED)
+
+    def test_a_file_with_no_version_raises_value_error(self):
+        with self.assertRaises(ValueError):
+            self.version_of("settings:\n  base:\n    CURRENT_PROJECT_VERSION: 1\n")
 
 
 class ArchivedEntitlementTests(unittest.TestCase):
@@ -248,8 +281,11 @@ class ArchivedEntitlementTests(unittest.TestCase):
 
     def test_an_unsigned_archive_fails_for_every_key(self):
         errors = check_archived_entitlements({}, {})
-        self.assertEqual(len(errors), 5, errors)
-        self.assertTrue(any(WIDGET in e for e in errors), errors)
+        # The export sets the environment keys and get-task-allow itself, so the archive needs only the others.
+        app_keys = [key for key in APP_ENTITLEMENTS if "environment" not in key and key != "get-task-allow"]
+        expected = [(APP, key) for key in [*app_keys, "aps-environment"]]
+        expected += [(WIDGET_BUNDLE, key) for key in WIDGET_ENTITLEMENTS if key != "get-task-allow"]
+        assert_missing(self, errors, expected)
 
     def test_each_missing_or_wrong_key_fails_and_names_the_bundle_and_key(self):
         for key in [
