@@ -1,3 +1,4 @@
+import Core
 import XCTest
 
 /// The "What to try" card at the end of the Charts tab.
@@ -13,7 +14,7 @@ final class WhatToTryFlowTests: XCTestCase {
   /// and its delete turns the card back into the keep-logging card at once.
   @MainActor
   func testAddingAndDeletingASleepSwitchesBetweenATipAndKeepLogging() throws {
-    let driver = AppDriver.launch(seed: "week-today", now: "2026-11-12T19:30:00+01:00")
+    let driver = AppDriver.launch(seed: .weekToday, now: "2026-11-12T19:30:00+01:00")
     driver.openCharts()
     driver.waitFor(driver.text("Mon 9 – Sun 15 Nov"))
     driver.scrollToWhatToTry()
@@ -52,7 +53,7 @@ final class WhatToTryFlowTests: XCTestCase {
   /// Criterion 3 on an earlier week: "Add a sleep from earlier" starts inside that week's Sunday sleep day.
   @MainActor
   func testAddASleepFromEarlierOnAnEarlierWeek() throws {
-    let driver = AppDriver.launch(seed: "family", now: "2026-06-21T19:30:00+02:00")
+    let driver = AppDriver.launch(seed: .family, now: "2026-06-21T19:30:00+02:00")
     driver.openCharts()
     driver.waitFor(driver.text("Mon 15 – Sun 21 Jun"))
     driver.scrollToWhatToTry()

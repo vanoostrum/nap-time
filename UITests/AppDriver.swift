@@ -1,3 +1,4 @@
+import Core
 import XCTest
 
 /// Starts the app in test mode and drives the child screens.
@@ -8,10 +9,12 @@ struct AppDriver {
   /// Starts the app with `--test-mode --seed <seed>`, and `--now <now>` when given, else the default test time.
   /// Appends `--fail-writes` when `failsWrites` is true.
   @discardableResult
-  static func launch(seed: String, now: String? = nil, failsWrites: Bool = false) -> AppDriver {
+  static func launch(seed: Seed, now: String? = nil, failsWrites: Bool = false) -> AppDriver {
     let driver = AppDriver()
     driver.app.launchArguments =
-      ["--test-mode", "--seed", seed] + (now.map { ["--now", $0] } ?? []) + (failsWrites ? ["--fail-writes"] : [])
+      [LaunchArguments.testMode, LaunchArguments.seed, seed.rawValue]
+      + (now.map { [LaunchArguments.now, $0] } ?? [])
+      + (failsWrites ? [LaunchArguments.failWrites] : [])
     driver.app.launch()
     return driver
   }
@@ -20,7 +23,8 @@ struct AppDriver {
   private var sky: XCUIElement { app.descendants(matching: .any)["sky"] }
 
   /// Waits until the sky has this value, and fails the test when it does not.
-  func waitForSky(_ value: String, file: StaticString = #filePath, line: UInt = #line) {
+  func waitForSky(_ phase: SkyPhase, file: StaticString = #filePath, line: UInt = #line) {
+    let value = phase.rawValue
     waitFor(sky, file: file, line: line)
     if (sky.value as? String) == value { return }
     let matches = NSPredicate(format: "value == %@", value)

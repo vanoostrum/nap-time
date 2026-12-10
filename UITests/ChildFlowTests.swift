@@ -1,3 +1,4 @@
+import Core
 import XCTest
 
 /// Adds, selects, edits, and deletes children through the screens, in test mode.
@@ -11,7 +12,7 @@ final class ChildFlowTests: XCTestCase {
   /// a second child, tapping an avatar selects that child, and Cancel adds no child.
   @MainActor
   func testAddAndSelectChildren() throws {
-    let driver = AppDriver.launch(seed: "none")
+    let driver = AppDriver.launch(seed: .none)
     driver.typeName("   ")
     XCTAssertFalse(driver.button("Add child").isEnabled)
     driver.setBirthDate(day: 12, month: "March", year: 2025)
@@ -45,7 +46,7 @@ final class ChildFlowTests: XCTestCase {
   /// Cancel in Edit child drops the changes, and Save keeps them.
   @MainActor
   func testEditChild() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.openEdit("Mila")
     driver.replaceName(with: "Mia")
     driver.button("cancel").tap()
@@ -62,7 +63,7 @@ final class ChildFlowTests: XCTestCase {
   /// remaining child, and deleting the last child opens "Add your child".
   @MainActor
   func testDeleteChildren() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.openEdit("Mila")
     driver.button("Delete Mila").tap()
     driver.waitFor(driver.text("Delete Mila?"))

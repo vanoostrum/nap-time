@@ -1,3 +1,4 @@
+import Core
 import XCTest
 
 /// Adds, edits, ends, and deletes sleeps with the sleep form, in test mode.
@@ -8,7 +9,7 @@ final class SleepEditFlowTests: XCTestCase {
 
   @MainActor
   func testAddSleepSavesAndTheTotalChanges() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.tapSleepLink("Add a sleep from earlier")
     driver.button("save").tap()
     driver.waitForFormToClose()
@@ -18,7 +19,7 @@ final class SleepEditFlowTests: XCTestCase {
 
   @MainActor
   func testCancelOnEachFormChangesNothing() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.tapSleepLink("Add a sleep from earlier")
     driver.button("cancel").tap()
     driver.waitForFormToClose()
@@ -33,7 +34,7 @@ final class SleepEditFlowTests: XCTestCase {
     driver.button("cancel").tap()
     driver.waitForFormToClose()
 
-    let sleeping = AppDriver.launch(seed: "sleeping", now: "2026-06-21T21:56:00+02:00")
+    let sleeping = AppDriver.launch(seed: .sleeping, now: "2026-06-21T21:56:00+02:00")
     sleeping.tapSleepLink("Woke earlier? Set the time")
     sleeping.button("cancel").tap()
     sleeping.waitForFormToClose()
@@ -44,13 +45,13 @@ final class SleepEditFlowTests: XCTestCase {
     sleeping.waitForFormToClose()
     sleeping.waitFor(sleeping.text("2 h 14 m · since 19:42"))
     // A running night follows the sun: sunset at 21:56 on 21 June.
-    sleeping.waitForSky("sunset")
+    sleeping.waitForSky(.sunset)
   }
 
   /// Saving Edit sleep with another type changes the sleep: it opens again as a nap.
   @MainActor
   func testEditSleepSavesAnotherType() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.tapStatusLine("since 06:55 · 11 h 10 m slept today")
     driver.button("Nap").tap()
     XCTAssertTrue(driver.button("Nap").isSelected)
@@ -65,7 +66,7 @@ final class SleepEditFlowTests: XCTestCase {
   /// Deleting Mila's only sleep leaves "0 m slept today". Cancel in the confirmation keeps it.
   @MainActor
   func testDeleteTheOnlySleep() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.tapStatusLine("since 06:55 · 11 h 10 m slept today")
     driver.button("Delete this sleep").tap()
     driver.waitFor(driver.text("Delete this sleep?"))
@@ -82,7 +83,7 @@ final class SleepEditFlowTests: XCTestCase {
 
   @MainActor
   func testWokeEarlierSavesAndMilaIsAwake() throws {
-    let driver = AppDriver.launch(seed: "sleeping", now: "2026-06-21T21:56:00+02:00")
+    let driver = AppDriver.launch(seed: .sleeping, now: "2026-06-21T21:56:00+02:00")
     driver.tapSleepLink("Woke earlier? Set the time")
     driver.button("save").tap()
     driver.waitForFormToClose()
@@ -90,12 +91,12 @@ final class SleepEditFlowTests: XCTestCase {
     XCTAssertTrue(driver.text("since 21:56 · 11 h 10 m slept today").exists)
     XCTAssertTrue(driver.button("Sleep time").exists)
     // At 21:56 on 21 June the sunset phase runs (sunset 22:04).
-    driver.waitForSky("sunset")
+    driver.waitForSky(.sunset)
   }
 
   @MainActor
   func testRunningStartSavesAndTheSleepStillRuns() throws {
-    let driver = AppDriver.launch(seed: "sleeping", now: "2026-06-21T21:56:00+02:00")
+    let driver = AppDriver.launch(seed: .sleeping, now: "2026-06-21T21:56:00+02:00")
     driver.tapStatusLine("2 h 14 m · since 19:42")
     driver.button("Nap").tap()
     driver.button("save").tap()
@@ -104,13 +105,13 @@ final class SleepEditFlowTests: XCTestCase {
     XCTAssertTrue(driver.text("2 h 14 m · since 19:42").exists)
     XCTAssertTrue(driver.button("Wake up").exists)
     // The type is now a nap, so the sky follows the sun: sunset at 21:56 on 21 June.
-    driver.waitForSky("sunset")
+    driver.waitForSky(.sunset)
   }
 
   /// A child with no sleeps has nothing to open: the status line does nothing.
   @MainActor
   func testTheStatusLineWithNoSleepsOpensNothing() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.waitFor(driver.button("Noah"))
     driver.button("Noah").tap()
     driver.waitFor(driver.text("Noah is awake"))

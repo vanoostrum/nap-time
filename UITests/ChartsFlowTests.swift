@@ -1,3 +1,4 @@
+import Core
 import XCTest
 
 /// Moves between weeks on the Charts tab, and adds a sleep from an empty week, in test mode.
@@ -8,7 +9,7 @@ final class ChartsFlowTests: XCTestCase {
 
   @MainActor
   func testThePreviousArrowAndASwipeMoveOneWeek() throws {
-    let driver = AppDriver.launch(seed: "week-today", now: "2026-11-11T10:00:00+01:00")
+    let driver = AppDriver.launch(seed: .weekToday, now: "2026-11-11T10:00:00+01:00")
     driver.openCharts()
     driver.waitFor(driver.text("Mon 9 – Sun 15 Nov"))
     driver.button("Previous week").tap()
@@ -24,7 +25,7 @@ final class ChartsFlowTests: XCTestCase {
   /// "Add a sleep" on the current empty week starts from now.
   @MainActor
   func testAddASleepOnTheCurrentWeekOpensTheSleepForm() throws {
-    let driver = AppDriver.launch(seed: "week", now: "2026-11-11T10:00:00+01:00")
+    let driver = AppDriver.launch(seed: .week, now: "2026-11-11T10:00:00+01:00")
     driver.button("Noah").tap()
     driver.waitFor(driver.text("Noah is awake"))
     driver.openCharts()
@@ -37,7 +38,7 @@ final class ChartsFlowTests: XCTestCase {
   /// "Add a sleep" on an earlier empty week starts inside that week's Sunday sleep day.
   @MainActor
   func testAddASleepOnAnEarlierWeekStartsOnItsSunday() throws {
-    let driver = AppDriver.launch(seed: "week", now: "2026-11-11T10:00:00+01:00")
+    let driver = AppDriver.launch(seed: .week, now: "2026-11-11T10:00:00+01:00")
     driver.openCharts()
     driver.waitFor(driver.text("Mon 9 – Sun 15 Nov"))
     driver.button("Previous week").tap()
@@ -58,7 +59,7 @@ final class ChartsFlowTests: XCTestCase {
   /// Review focus 5: Charts opens on the selected child's current week, not the week the parent last looked at.
   @MainActor
   func testChartsOpensOnTheCurrentWeekOfTheSelectedChild() throws {
-    let driver = AppDriver.launch(seed: "week-today", now: "2026-11-11T10:00:00+01:00")
+    let driver = AppDriver.launch(seed: .weekToday, now: "2026-11-11T10:00:00+01:00")
     driver.openCharts()
     driver.waitFor(driver.text("Mila's week"))
     driver.button("Previous week").tap()

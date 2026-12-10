@@ -1,3 +1,4 @@
+import Core
 import XCTest
 
 /// Opens, closes, and changes sleeps through the day sheet on the Charts tab, in test mode.
@@ -9,7 +10,7 @@ final class DaySheetFlowTests: XCTestCase {
   /// Criteria 3 and 10: a row opens the sheet, and a swipe down closes it.
   @MainActor
   func testARowOpensTheSheetAndASwipeDownClosesIt() throws {
-    let driver = AppDriver.launch(seed: "week", now: "2026-11-08T19:30:00+01:00")
+    let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
     driver.openCharts()
     driver.openDaySheet(row: "Tuesday 3 Nov details", title: "Tuesday 3 Nov")
     XCTAssertTrue(driver.text("10 h 12 m slept in total").exists)
@@ -21,7 +22,7 @@ final class DaySheetFlowTests: XCTestCase {
   /// Criteria 4 and 10: the striped bar's row opens the current day's sheet, and a tap on the dimmed charts closes it.
   @MainActor
   func testATapOnTheDimmedChartsClosesTheSheet() throws {
-    let driver = AppDriver.launch(seed: "week-today", now: "2026-11-11T10:00:00+01:00")
+    let driver = AppDriver.launch(seed: .weekToday, now: "2026-11-11T10:00:00+01:00")
     driver.openCharts()
     driver.openDaySheet(row: "Wednesday 11 Nov details", title: "Wednesday 11 Nov")
     XCTAssertTrue(driver.text("10 h 50 m slept so far").exists)
@@ -32,7 +33,7 @@ final class DaySheetFlowTests: XCTestCase {
   /// Criterion 7: a pencil opens Edit sleep, and the sheet shows the saved change.
   @MainActor
   func testEditingASleepFromTheSheetUpdatesTheSheet() throws {
-    let driver = AppDriver.launch(seed: "week", now: "2026-11-08T19:30:00+01:00")
+    let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
     driver.openCharts()
     driver.openDaySheet(bar: 1, title: "Tuesday 3 Nov")
     driver.button("Edit nap").tap()
@@ -52,7 +53,7 @@ final class DaySheetFlowTests: XCTestCase {
   /// Criterion 8 and review focus 2: deleting Noah's only nap empties the sheet, the bar, and the stat cards.
   @MainActor
   func testDeletingTheOnlySleepOfADay() throws {
-    let driver = AppDriver.launch(seed: "week", now: "2026-11-08T19:30:00+01:00")
+    let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
     driver.button("Noah").tap()
     driver.waitFor(driver.text("Noah is awake"))
     driver.openCharts()
@@ -88,7 +89,7 @@ final class DaySheetFlowTests: XCTestCase {
   /// Criterion 6 and review focus 4: the running night on the current day's sheet opens the running-sleep form.
   @MainActor
   func testARunningSleepOnTheSheetOpensTheRunningSleepForm() throws {
-    let driver = AppDriver.launch(seed: "sleeping", now: "2026-06-21T21:56:00+02:00")
+    let driver = AppDriver.launch(seed: .sleeping, now: "2026-06-21T21:56:00+02:00")
     driver.openCharts()
     driver.waitFor(driver.text("Mon 15 – Sun 21 Jun"))
     driver.button("Next week").tap()
@@ -106,7 +107,7 @@ final class DaySheetFlowTests: XCTestCase {
   /// Criterion 9: "+ Add a sleep to this day" on a past empty day starts inside that day, and the saved sleep shows.
   @MainActor
   func testAddingASleepFromAnEmptyDayShowsItOnTheSheet() throws {
-    let driver = AppDriver.launch(seed: "week", now: "2026-11-08T19:30:00+01:00")
+    let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
     driver.button("Noah").tap()
     driver.waitFor(driver.text("Noah is awake"))
     driver.openCharts()

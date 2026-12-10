@@ -1,3 +1,4 @@
+import Core
 import XCTest
 
 /// Settings and sharing the family through the screens, in test mode. Test mode has no CloudKit, so the iCloud
@@ -9,7 +10,7 @@ final class SharingFlowTests: XCTestCase {
 
   @MainActor
   func testTheGearOpensSettingsAndDoneClosesIt() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.openSettings()
     driver.button("Done").tap()
     driver.waitFor(driver.text("Mila is awake"))
@@ -18,7 +19,7 @@ final class SharingFlowTests: XCTestCase {
 
   @MainActor
   func testAChildRowOpensEditChild() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.openSettings()
     driver.openChildRow("Mila")
     XCTAssertEqual(driver.app.textFields["name"].value as? String, "Mila")
@@ -28,7 +29,7 @@ final class SharingFlowTests: XCTestCase {
 
   @MainActor
   func testAddAChildFromSettingsAndCancel() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.openSettings()
     driver.app.buttons["settings-add-child"].tap()
     driver.waitFor(driver.text("Add a child"))
@@ -39,7 +40,7 @@ final class SharingFlowTests: XCTestCase {
 
   @MainActor
   func testAChildAddedFromSettingsIsListed() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.openSettings()
     driver.app.buttons["settings-add-child"].tap()
     driver.typeName("Lou")
@@ -51,7 +52,7 @@ final class SharingFlowTests: XCTestCase {
 
   @MainActor
   func testInviteWithoutCloudKitShowsTheInviteAlert() throws {
-    let driver = AppDriver.launch(seed: "family")
+    let driver = AppDriver.launch(seed: .family)
     driver.openSettings()
     driver.button("Invite your partner").tap()
     driver.waitForAlert("Could not start the invite")
@@ -62,7 +63,7 @@ final class SharingFlowTests: XCTestCase {
 
   @MainActor
   func testManageSharingWithoutCloudKitShowsTheSharingAlert() throws {
-    let driver = AppDriver.launch(seed: "shared")
+    let driver = AppDriver.launch(seed: .shared)
     driver.openSettings()
     driver.button("Manage sharing").tap()
     driver.waitForAlert("Could not open sharing")
@@ -72,7 +73,7 @@ final class SharingFlowTests: XCTestCase {
 
   @MainActor
   func testThePartnerDeletesLouOnlyOnThisPhone() throws {
-    let driver = AppDriver.launch(seed: "partner")
+    let driver = AppDriver.launch(seed: .partner)
     driver.openSettings()
     XCTAssertEqual(driver.childRows, ["Mila", "Noah", "Lou"])
     XCTAssertFalse(driver.button("Invite your partner").exists)
@@ -84,7 +85,7 @@ final class SharingFlowTests: XCTestCase {
 
   @MainActor
   func testDeletingTheOnlyChildFromSettingsOpensAddYourChild() throws {
-    let driver = AppDriver.launch(seed: "long-name")
+    let driver = AppDriver.launch(seed: .longName)
     driver.openSettings()
     driver.openChildRow("Maximiliana Rosalind Pepperpot")
     driver.button("Delete Maximiliana Rosalind Pepperpot").tap()
@@ -94,7 +95,7 @@ final class SharingFlowTests: XCTestCase {
 
   @MainActor
   func testWithoutICloudAChildStillSaves() throws {
-    let driver = AppDriver.launch(seed: "no-icloud")
+    let driver = AppDriver.launch(seed: .noICloud)
     driver.openSettings()
     XCTAssertFalse(driver.app.buttons["share-button"].exists)
     driver.app.buttons["settings-add-child"].tap()
@@ -108,7 +109,7 @@ final class SharingFlowTests: XCTestCase {
 
   @MainActor
   func testStartOpensTheHomeScreen() throws {
-    let driver = AppDriver.launch(seed: "joined")
+    let driver = AppDriver.launch(seed: .joined)
     driver.waitFor(driver.text("You joined the family"))
     driver.button("Start").tap()
     driver.waitFor(driver.text("Mila is awake"))
