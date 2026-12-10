@@ -592,7 +592,7 @@ a.danger { text-decoration: none; }
 .island-expanded .since { font-size: 15px; }
 .island-expanded button { height: 52px; padding: 0 24px; font-size: 21px; }
 
-/* ---------- App icon (rough, CRAFT-75 plan; the icon ticket settles it) ---------- */
+/* ---------- App icon: the final icon from CRAFT-78; App/Assets.xcassets/AppIcon.appiconset matches it ---------- */
 
 .screen.home-screen { background: var(--dawn); justify-content: center; gap: 48px; }
 
