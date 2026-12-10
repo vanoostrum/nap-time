@@ -1,6 +1,5 @@
 name: NapTime
 options:
-  bundleIdPrefix: nl.clearblocks
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -11,15 +10,30 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "1.0.1"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   Core:
     path: Packages/Core
+targetTemplates:
+  # What the app and the widget share. A target's own info and entitlements
+  # properties merge onto these, and arrays concatenate, so no array key goes
+  # in both the template and a target.
+  AppAndWidget:
+    info:
+      properties:
+        CFBundleDisplayName: Nap Time
+        # XcodeGen writes 1.0 and 1 unless told. The build settings carry the version and the run number (CRAFT-76).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [Baloo2-SemiBold.ttf, Baloo2-Bold.ttf, Baloo2-ExtraBold.ttf]
+    entitlements:
+      properties:
+        com.apple.security.application-groups: [group.nl.clearblocks.naptime]
 targets:
   NapTime:
+    templates: [AppAndWidget]
     type: application
     platform: iOS
     sources:
@@ -34,12 +48,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Nap Time
-        # XcodeGen writes 1.0 and 1 unless told. The build settings carry the version and the run number (CRAFT-76).
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
-        UIAppFonts: [Baloo2-SemiBold.ttf, Baloo2-Bold.ttf, Baloo2-ExtraBold.ttf]
         NSSupportsLiveActivities: true
         # Opened invite links reach the app (CRAFT-50).
         CKSharingSupported: true
@@ -56,12 +65,12 @@ targets:
         aps-environment: development
         com.apple.developer.icloud-container-identifiers: [iCloud.nl.clearblocks.naptime]
         com.apple.developer.icloud-services: [CloudKit]
-        com.apple.security.application-groups: [group.nl.clearblocks.naptime]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: nl.clearblocks.naptime
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   NapTimeWidget:
+    templates: [AppAndWidget]
     type: app-extension
     platform: iOS
     sources:
@@ -77,17 +86,10 @@ targets:
     info:
       path: Widget/Info.plist
       properties:
-        CFBundleDisplayName: Nap Time
-        # XcodeGen writes 1.0 and 1 unless told. The build settings carry the version and the run number (CRAFT-76).
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UIAppFonts: [Baloo2-SemiBold.ttf, Baloo2-Bold.ttf, Baloo2-ExtraBold.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
       path: Widget/NapTimeWidget.entitlements
-      properties:
-        com.apple.security.application-groups: [group.nl.clearblocks.naptime]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: nl.clearblocks.naptime.widget
