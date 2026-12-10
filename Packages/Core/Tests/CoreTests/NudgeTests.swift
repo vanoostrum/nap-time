@@ -170,7 +170,7 @@ import Testing
     let found = sleeps.first { $0.isRunning }
     let running = try #require(found)
     let now = date("2026-06-21T21:56:00+02:00")
-    let nudges = NudgeSchedule.nudges(children: [mila, noah], sleeps: sleeps, now: now, timeZone: amsterdam)
+    let nudges = NudgeSchedule.nudges(children: [mila, noah], sleeps: sleeps, now: now, in: amsterdam)
     #expect(
       nudges == [
         Nudge(
@@ -181,7 +181,7 @@ import Testing
     var ended = running
     ended.end = now
     let afterWaking = sleeps.map { $0.id == running.id ? ended : $0 }
-    #expect(NudgeSchedule.nudges(children: [mila, noah], sleeps: afterWaking, now: now, timeZone: amsterdam).isEmpty)
+    #expect(NudgeSchedule.nudges(children: [mila, noah], sleeps: afterWaking, now: now, in: amsterdam).isEmpty)
   }
 
   /// Criterion 11.
@@ -227,9 +227,9 @@ import Testing
         id: UUID(), childID: noah.id, start: date("2026-11-08T11:00:00+01:00"), end: nil, kind: .nap),
     ]
     let sleeps = nightsAt1945 + noahsSleeps
-    let both = NudgeSchedule.nudges(children: [mila, noah], sleeps: sleeps, now: now, timeZone: amsterdam)
-    let milaAlone = NudgeSchedule.nudges(children: [mila], sleeps: sleeps, now: now, timeZone: amsterdam)
-    let noahAlone = NudgeSchedule.nudges(children: [noah], sleeps: sleeps, now: now, timeZone: amsterdam)
+    let both = NudgeSchedule.nudges(children: [mila, noah], sleeps: sleeps, now: now, in: amsterdam)
+    let milaAlone = NudgeSchedule.nudges(children: [mila], sleeps: sleeps, now: now, in: amsterdam)
+    let noahAlone = NudgeSchedule.nudges(children: [noah], sleeps: sleeps, now: now, in: amsterdam)
     #expect(both.filter { $0.childID == mila.id } == milaAlone)
     #expect(both.filter { $0.childID == noah.id } == noahAlone)
     #expect(both.count == milaAlone.count + noahAlone.count)
@@ -254,13 +254,13 @@ import Testing
       ]
     }
     let each = children.map {
-      NudgeSchedule.nudges(children: [$0], sleeps: sleeps, now: now, timeZone: amsterdam)
+      NudgeSchedule.nudges(children: [$0], sleeps: sleeps, now: now, in: amsterdam)
     }
     #expect(each.allSatisfy { $0.count == 6 })
     let all = each.flatMap { $0 }.sorted {
       $0.fireDate != $1.fireDate ? $0.fireDate < $1.fireDate : $0.id < $1.id
     }
-    let nudges = NudgeSchedule.nudges(children: children, sleeps: sleeps, now: now, timeZone: amsterdam)
+    let nudges = NudgeSchedule.nudges(children: children, sleeps: sleeps, now: now, in: amsterdam)
     #expect(nudges.count == 64)
     #expect(nudges == Array(all.prefix(64)))
     #expect(NudgeSync(pendingIDs: [], nudges: nudges).nudgesToAdd == nudges)
@@ -342,11 +342,11 @@ import Testing
   private func schedule(seed: Seed, now: String) -> [Nudge] {
     NudgeSchedule.nudges(
       children: [mila, noah], sleeps: seedSleeps(seed, childIDs: [0: mila.id, 1: noah.id]), now: date(now),
-      timeZone: amsterdam)
+      in: amsterdam)
   }
 
   private func nudges(_ sleeps: [Sleep], now: Date) -> [Nudge] {
-    NudgeSchedule.nudges(children: [mila], sleeps: sleeps, now: now, timeZone: amsterdam)
+    NudgeSchedule.nudges(children: [mila], sleeps: sleeps, now: now, in: amsterdam)
   }
 
   private func bedtimeIDs(_ sleeps: [Sleep], now: Date) -> [String] {

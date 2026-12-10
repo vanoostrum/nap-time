@@ -94,7 +94,7 @@ public struct WhatToTry: Sendable {
       window = nil
       return
     }
-    let nights = UsualBedtime.nights(of: sleeps, in: week, timeZone: timeZone)
+    let nights = UsualBedtime.nights(of: sleeps, during: week, in: timeZone)
     let usual = UsualBedtime(nights: nights, in: timeZone)
     window = BedtimeWindow(
       wakeUp: usual.wakeUp, range: range,

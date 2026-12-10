@@ -66,10 +66,10 @@ public enum NudgeSchedule {
   /// evening. A running sleep silences the first evening whose fire date is after `now`.
   ///
   /// Long sleep: the running sleep with the earliest start, then the lowest id, fires at its start plus 14 hours.
-  public static func nudges(children: [Child], sleeps: [Sleep], now: Date, timeZone: TimeZone) -> [Nudge] {
+  public static func nudges(children: [Child], sleeps: [Sleep], now: Date, in timeZone: TimeZone) -> [Nudge] {
     let all = children.flatMap { child in
       let own = sleeps.filter { $0.childID == child.id }
-      let bedtime = bedtimeNudges(child, own, now: now, timeZone: timeZone)
+      let bedtime = bedtimeNudges(child, own, now: now, in: timeZone)
       return bedtime + [longSleepNudge(child, own, now: now)].compactMap { $0 }
     }
     let sorted = all.sorted { $0.fireDate != $1.fireDate ? $0.fireDate < $1.fireDate : $0.id < $1.id }
@@ -84,11 +84,11 @@ public enum NudgeSchedule {
     let since: TimeOfDay
   }
 
-  private static func bedtimeNudges(_ child: Child, _ sleeps: [Sleep], now: Date, timeZone: TimeZone) -> [Nudge] {
+  private static func bedtimeNudges(_ child: Child, _ sleeps: [Sleep], now: Date, in timeZone: TimeZone) -> [Nudge] {
     let first = SleepDay(containing: now, in: timeZone).name.adding(days: -1)
     let nights = sleeps.filter { $0.kind == .night }
     let evenings = (0..<horizon).compactMap { offset in
-      evening(first.adding(days: offset), nights: nights, timeZone: timeZone)
+      evening(first.adding(days: offset), nights: nights, in: timeZone)
     }
     let silencedByRunning =
       sleeps.contains(where: \.isRunning) ? evenings.first { $0.fireDate > now }?.date : nil
@@ -108,7 +108,7 @@ public enum NudgeSchedule {
       }
   }
 
-  private static func evening(_ date: BirthDate, nights: [Sleep], timeZone: TimeZone) -> Evening? {
+  private static func evening(_ date: BirthDate, nights: [Sleep], in timeZone: TimeZone) -> Evening? {
     let window = date.adding(days: -6)...date
     let windowNights = nights.filter { window.contains(SleepDay(containing: $0.start, in: timeZone).name) }
     guard windowNights.count >= nightsNeeded,

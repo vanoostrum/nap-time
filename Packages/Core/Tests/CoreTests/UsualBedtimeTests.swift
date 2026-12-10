@@ -87,7 +87,7 @@ import Testing
     let last = night("2026-11-15T17:30:00+01:00", "2026-11-16T06:00:00+01:00")
     let after = night("2026-11-15T18:30:00+01:00", "2026-11-16T06:00:00+01:00")
     #expect(
-      UsualBedtime.nights(of: [before, first, nap, last, after], in: week, timeZone: amsterdam) == [first, last])
+      UsualBedtime.nights(of: [before, first, nap, last, after], during: week, in: amsterdam) == [first, last])
   }
 
   // MARK: Start values on another sleep day

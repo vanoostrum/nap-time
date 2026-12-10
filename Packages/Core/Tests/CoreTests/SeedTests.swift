@@ -221,7 +221,7 @@ import Testing
 
   private func milasBedtime(_ seed: Seed, monday: BirthDate) -> UsualBedtime {
     let week = Week(containing: SleepDay(named: monday))
-    let nights = UsualBedtime.nights(of: seedSleeps(seed, childIDs: [0: UUID()]), in: week, timeZone: amsterdam)
+    let nights = UsualBedtime.nights(of: seedSleeps(seed, childIDs: [0: UUID()]), during: week, in: amsterdam)
     return UsualBedtime(nights: nights, in: amsterdam)
   }
 }

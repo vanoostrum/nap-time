@@ -49,7 +49,7 @@ public struct UsualBedtime: Equatable, Sendable {
   }
 
   /// The nights among `sleeps` that start in a sleep day of `week`.
-  public static func nights(of sleeps: [Sleep], in week: Week, timeZone: TimeZone) -> [Sleep] {
+  public static func nights(of sleeps: [Sleep], during week: Week, in timeZone: TimeZone) -> [Sleep] {
     sleeps.filter { $0.kind == .night && week.contains(SleepDay(containing: $0.start, in: timeZone)) }
   }
 
