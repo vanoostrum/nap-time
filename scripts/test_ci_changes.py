@@ -2,12 +2,11 @@
 
 import contextlib
 import io
-import pathlib
-import subprocess
 import tempfile
 import unittest
 
 from ci_changes import decide, main
+from test_metric_report import Repo
 
 PR = "pull_request"
 
@@ -71,29 +70,21 @@ class DecideTests(unittest.TestCase):
 
 class MainTests(unittest.TestCase):
     def setUp(self):
-        self.repo = tempfile.TemporaryDirectory()
-        self.addCleanup(self.repo.cleanup)
-        self.git("init", "-q", "-b", "main")
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.repo = Repo(folder.name)
         self.base = self.commit("README.md")
 
-    def git(self, *args):
-        return subprocess.run(
-            ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-            cwd=self.repo.name, check=True, capture_output=True, text=True,
-        ).stdout.strip()
-
     def commit(self, path):
-        file = pathlib.Path(self.repo.name) / path
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(path)
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", path)
-        return self.git("rev-parse", "HEAD")
+        """Commit a new file at path, and return the new head."""
+        self.repo.write(path, path)
+        self.repo.commit(path)
+        return self.repo.head()
 
     def run_main(self, *argv):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = main(list(argv), cwd=self.repo.name)
+            code = main(list(argv), cwd=self.repo.root)
         return code, out.getvalue(), err.getvalue()
 
     def test_a_docs_only_pr_skips(self):
