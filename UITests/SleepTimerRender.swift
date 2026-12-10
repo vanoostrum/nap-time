@@ -7,7 +7,7 @@ import XCTest
 /// Dynamic Island (ADR 0003). The views get a plain "Awake" button: `EndSleepIntent` is not in this target.
 enum SleepTimerRender {
   /// The width of the card on the gallery pages: the 393-point screen less 14 points on each side.
-  static let cardWidth: CGFloat = 365
+  private static let cardWidth: CGFloat = 365
 
   /// The face of the seed's running sleep, for its child, paused at `pauseTime`, in Amsterdam as in test mode.
   static func face(seed: Seed, pauseTime: String) throws -> SleepTimerFace {
@@ -59,16 +59,13 @@ enum SleepTimerRender {
     .background(lockScreen)
   }
 
-  /// Saves the view as `<entry point>.png`, at 3x, as `AppDriver.attachScreenshot` does for a screen.
+  /// Saves the view as `<entry point>.png`, at 3x, through `attachEntryPoint(_:png:)`.
   @MainActor static func attach(_ view: some View, as entryPoint: String, to testCase: XCTestCase) throws {
     registerBaloo()
     let renderer = ImageRenderer(content: view.environment(\.colorScheme, .dark))
     renderer.scale = 3
     let image = try XCTUnwrap(renderer.uiImage, "ImageRenderer gave no image")
-    let attachment = XCTAttachment(data: try XCTUnwrap(image.pngData()), uniformTypeIdentifier: "public.png")
-    attachment.name = "\(entryPoint).png"
-    attachment.lifetime = .keepAlways
-    testCase.add(attachment)
+    testCase.attachEntryPoint(entryPoint, png: try XCTUnwrap(image.pngData()))
   }
 
   /// The Lock Screen behind the card, from `.lock` in `design/gallery.css`.

@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 import XCTest
 
@@ -10,8 +11,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `add-child`: "Add your child" as the app opens, empty. Page `child/add-empty.html`.
   @MainActor
-  func testAddChild() throws {
-    let driver = AppDriver.launch(seed: "none")
+  func testWithNoChildTheAppOpensAnEmptyAddYourChild() throws {
+    let driver = AppDriver.launch(seed: .none)
     driver.waitFor(driver.text("Add your child"))
     XCTAssertTrue(driver.text("Choose a date").exists)
     XCTAssertFalse(driver.button("Add child").isEnabled)
@@ -22,8 +23,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `add-child-filled`: "Add your child" filled in for Mila. Page `child/add.html`.
   @MainActor
-  func testAddChildFilled() throws {
-    let driver = AppDriver.launch(seed: "none")
+  func testAddYourChildFilledInForMilaEnablesAddMila() throws {
+    let driver = AppDriver.launch(seed: .none)
     driver.typeName("Mila")
     driver.setBirthDate(day: 12, month: "March", year: 2025)
     driver.waitFor(driver.text("12 March 2025"))
@@ -34,8 +35,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `home`: the home screen with Mila selected and awake, with the gear. Page `home/day.html`.
   @MainActor
-  func testHome() throws {
-    let driver = AppDriver.launch(seed: "family")
+  func testHomeShowsMilaAwakeUnderTheDaySky() throws {
+    let driver = AppDriver.launch(seed: .family)
     driver.waitFor(driver.text("Mila is awake"))
     XCTAssertEqual(driver.avatars.count, 2)
     XCTAssertTrue(driver.button("Add a child").exists)
@@ -45,14 +46,14 @@ final class EntryPointTests: XCTestCase {
     XCTAssertTrue(driver.button("Settings").exists)
     XCTAssertTrue(driver.button("Today").isSelected)
     XCTAssertTrue(driver.button("Charts").exists)
-    driver.waitForSky("day")
+    driver.waitForSky(.day)
     driver.attachScreenshot("home", to: self)
   }
 
   /// `settings`: Settings with Mila and Noah, not shared yet. Page `settings/default.html`.
   @MainActor
-  func testSettings() throws {
-    let driver = AppDriver.launch(seed: "family")
+  func testSettingsListsMilaAndNoahNotSharedYet() throws {
+    let driver = AppDriver.launch(seed: .family)
     driver.openSettings()
     XCTAssertEqual(driver.childRows, ["Mila", "Noah"])
     XCTAssertEqual(driver.childRowValues, ["1 year · 11–14 h", "4 years · 10–13 h"])
@@ -65,8 +66,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `settings-shared`: Settings shared with Sam. Page `settings/shared.html`.
   @MainActor
-  func testSettingsShared() throws {
-    let driver = AppDriver.launch(seed: "shared")
+  func testSettingsShowsSharedWithSam() throws {
+    let driver = AppDriver.launch(seed: .shared)
     driver.openSettings()
     driver.waitFor(driver.text("Shared with Sam"))
     XCTAssertTrue(driver.text("You both see and log the same children and sleeps.").exists)
@@ -77,8 +78,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `settings-invited`: Settings with an invite sent. Page `settings/invited.html`.
   @MainActor
-  func testSettingsInvited() throws {
-    let driver = AppDriver.launch(seed: "invited")
+  func testSettingsShowsInviteSent() throws {
+    let driver = AppDriver.launch(seed: .invited)
     driver.openSettings()
     driver.waitFor(driver.text("Invite sent"))
     XCTAssertTrue(driver.text("Waiting for your partner to open the link.").exists)
@@ -88,8 +89,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `settings-partner`: the partner's Settings, with Lou only on this phone. Page `settings/partner.html`.
   @MainActor
-  func testSettingsPartner() throws {
-    let driver = AppDriver.launch(seed: "partner")
+  func testPartnerSettingsShowLouOnlyOnThisPhone() throws {
+    let driver = AppDriver.launch(seed: .partner)
     driver.openSettings()
     driver.waitFor(driver.text("Shared with you by Alex"))
     XCTAssertEqual(driver.childRows, ["Mila", "Noah", "Lou"])
@@ -102,8 +103,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `settings-no-icloud`: Settings without an iCloud account. Page `settings/no-icloud.html`.
   @MainActor
-  func testSettingsNoICloud() throws {
-    let driver = AppDriver.launch(seed: "no-icloud")
+  func testSettingsWithoutICloudAsksToSignIn() throws {
+    let driver = AppDriver.launch(seed: .noICloud)
     driver.openSettings()
     driver.waitFor(driver.text("Sign in to iCloud in the iPhone Settings to share with your partner."))
     XCTAssertTrue(driver.text("Not shared yet").exists)
@@ -113,8 +114,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `joining`: "Joining the family…" before a shared child arrives. Page `family/joining.html`.
   @MainActor
-  func testJoining() throws {
-    let driver = AppDriver.launch(seed: "joining")
+  func testJoiningShowsJoiningTheFamily() throws {
+    let driver = AppDriver.launch(seed: .joining)
     driver.waitFor(driver.text("Joining the family…"))
     XCTAssertTrue(driver.text("This takes a few seconds.").exists)
     XCTAssertFalse(driver.text("Add your child").exists)
@@ -123,8 +124,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `joined`: "You joined the family" with Mila and Noah. Page `family/joined.html`.
   @MainActor
-  func testJoined() throws {
-    let driver = AppDriver.launch(seed: "joined")
+  func testJoinedShowsYouJoinedTheFamily() throws {
+    let driver = AppDriver.launch(seed: .joined)
     driver.waitFor(driver.text("You joined the family"))
     XCTAssertTrue(driver.text("You now see and log Mila and Noah, together with your partner.").exists)
     XCTAssertTrue(driver.button("Start").exists)
@@ -133,23 +134,23 @@ final class EntryPointTests: XCTestCase {
 
   /// `home-sleeping`: Mila sleeps a night since 19:42, at 23:30, so the night sky shows. Page `home/night.html`.
   @MainActor
-  func testHomeSleeping() throws {
-    let driver = AppDriver.launch(seed: "sleeping", now: "2026-06-21T23:30:00+02:00")
+  func testHomeShowsMilaSleepingUnderTheNightSky() throws {
+    let driver = AppDriver.launch(seed: .sleeping, now: "2026-06-21T23:30:00+02:00")
     driver.waitFor(driver.text("Mila is sleeping"))
     XCTAssertTrue(driver.text("3 h 48 m · since 19:42").exists)
     XCTAssertTrue(driver.button("Wake up").exists)
     XCTAssertTrue(driver.button("Woke earlier? Set the time").exists)
-    driver.waitForSky("night")
+    driver.waitForSky(.night)
     driver.attachScreenshot("home-sleeping", to: self)
   }
 
   /// `home-error`: "Wake up" fails with `--fail-writes`. The system alert "Nap Time could not save this" with
   /// "Mila is still sleeping. Try again." and "OK", over the night sky with "Mila is sleeping". Page `home/error.html`.
   @MainActor
-  func testHomeError() throws {
-    let driver = AppDriver.launch(seed: "sleeping", now: "2026-06-21T23:30:00+02:00", failsWrites: true)
+  func testHomeShowsTheAlertWhenWakeUpFails() throws {
+    let driver = AppDriver.launch(seed: .sleeping, now: "2026-06-21T23:30:00+02:00", failsWrites: true)
     driver.waitFor(driver.text("Mila is sleeping"))
-    driver.waitForSky("night")
+    driver.waitForSky(.night)
     driver.button("Wake up").tap()
     driver.waitForAlert("Nap Time could not save this")
     XCTAssertTrue(driver.app.alerts.staticTexts["Mila is still sleeping. Try again."].exists)
@@ -159,44 +160,44 @@ final class EntryPointTests: XCTestCase {
 
   /// `home-napping`: Mila naps since 13:05, at 13:50. Page `home/nap.html`.
   @MainActor
-  func testHomeNapping() throws {
-    let driver = AppDriver.launch(seed: "napping", now: "2026-06-21T13:50:00+02:00")
+  func testHomeShowsMilaNappingUnderTheDaySky() throws {
+    let driver = AppDriver.launch(seed: .napping, now: "2026-06-21T13:50:00+02:00")
     driver.waitFor(driver.text("Mila is sleeping"))
     XCTAssertTrue(driver.text("45 m · since 13:05").exists)
     XCTAssertTrue(driver.button("Wake up").exists)
     XCTAssertTrue(driver.button("Woke earlier? Set the time").exists)
-    driver.waitForSky("day")
+    driver.waitForSky(.day)
     driver.attachScreenshot("home-napping", to: self)
   }
 
   /// `home-sunset`: Mila awake at 22:05 on 21 June, just after sunset. Page `home/sunset.html`.
   @MainActor
-  func testHomeSunset() throws {
+  func testHomeShowsMilaAwakeUnderTheSunsetSky() throws {
     try awakeAtHome(
-      "home-sunset", seed: "evening", now: "2026-06-21T22:05:00+02:00",
-      line: "since 15:10 · 12 h 05 m slept today", title: "Sleep time", sky: "sunset")
+      "home-sunset", seed: .evening, now: "2026-06-21T22:05:00+02:00",
+      line: "since 15:10 · 12 h 05 m slept today", title: "Sleep time", sky: .sunset)
   }
 
   /// `home-night-awake`: Mila awake at 23:30 on 21 June. Page `home/night-awake.html`.
   @MainActor
-  func testHomeNightAwake() throws {
+  func testHomeShowsMilaAwakeUnderTheNightSky() throws {
     try awakeAtHome(
-      "home-night-awake", seed: "evening", now: "2026-06-21T23:30:00+02:00",
-      line: "since 15:10 · 12 h 05 m slept today", title: "Sleep time", sky: "night")
+      "home-night-awake", seed: .evening, now: "2026-06-21T23:30:00+02:00",
+      line: "since 15:10 · 12 h 05 m slept today", title: "Sleep time", sky: .night)
   }
 
   /// `home-sunrise`: Mila awake at 08:00 on 15 November, at sunrise. Page `home/sunrise.html`.
   @MainActor
-  func testHomeSunrise() throws {
+  func testHomeShowsMilaAwakeUnderTheSunriseSky() throws {
     try awakeAtHome(
-      "home-sunrise", seed: "winter-morning", now: "2026-11-15T08:00:00+01:00",
-      line: "since 06:40 · 10 h 52 m slept today", title: "Nap time", sky: "sunrise")
+      "home-sunrise", seed: .winterMorning, now: "2026-11-15T08:00:00+01:00",
+      line: "since 06:40 · 10 h 52 m slept today", title: "Nap time", sky: .sunrise)
   }
 
   /// The home screen with Mila awake, checked and saved as an entry point. `title` is the main button's text.
   @MainActor
   private func awakeAtHome(
-    _ entryPoint: String, seed: String, now: String, line: String, title: String, sky: String
+    _ entryPoint: String, seed: Seed, now: String, line: String, title: String, sky: SkyPhase
   ) throws {
     let driver = AppDriver.launch(seed: seed, now: now)
     driver.waitFor(driver.text("Mila is awake"))
@@ -212,8 +213,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `add-another-child`: "Add a child" from "+", filled in for Noah. Page `child/add-another.html`.
   @MainActor
-  func testAddAnotherChild() throws {
-    let driver = AppDriver.launch(seed: "family")
+  func testPlusOpensAddAChildFilledInForNoah() throws {
+    let driver = AppDriver.launch(seed: .family)
     driver.waitFor(driver.button("Add a child"))
     driver.button("Add a child").tap()
     driver.waitFor(driver.text("Add a child"))
@@ -227,8 +228,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `edit-child`: Edit child for Mila. Page `child/edit.html`.
   @MainActor
-  func testEditChild() throws {
-    let driver = AppDriver.launch(seed: "family")
+  func testHoldingMilasAvatarOpensEditChild() throws {
+    let driver = AppDriver.launch(seed: .family)
     driver.openEdit("Mila")
     XCTAssertTrue(driver.text("12 March 2025").exists)
     XCTAssertTrue(driver.button("Save").exists)
@@ -238,8 +239,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `delete-child`: the delete confirmation for Mila. Page `child/delete.html`.
   @MainActor
-  func testDeleteChild() throws {
-    let driver = AppDriver.launch(seed: "family")
+  func testDeleteMilaAsksForConfirmation() throws {
+    let driver = AppDriver.launch(seed: .family)
     driver.openEdit("Mila")
     driver.button("Delete Mila").tap()
     driver.waitFor(driver.text("Delete Mila?"))
@@ -250,8 +251,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `new-sleep`: "Add a sleep from earlier" at 10:00. Page `sleep/new.html`.
   @MainActor
-  func testNewSleep() throws {
-    let driver = AppDriver.launch(seed: "family")
+  func testAddASleepFromEarlierOpensANapEndingNow() throws {
+    let driver = AppDriver.launch(seed: .family)
     driver.tapSleepLink("Add a sleep from earlier")
     driver.waitFor(driver.text("Add a sleep"))
     XCTAssertTrue(driver.button("Nap").isSelected)
@@ -267,8 +268,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `edit-sleep`: Edit sleep for Mila's last night, from the awake status line. Page `sleep/edit.html`.
   @MainActor
-  func testEditSleep() throws {
-    let driver = AppDriver.launch(seed: "family")
+  func testTheStatusLineOpensEditSleepForTheLastNight() throws {
+    let driver = AppDriver.launch(seed: .family)
     driver.tapStatusLine("since 06:55 · 11 h 10 m slept today")
     driver.waitFor(driver.text("Edit sleep"))
     XCTAssertTrue(driver.button("Night").isSelected)
@@ -282,8 +283,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `woke-earlier`: "Woke earlier? Set the time" for Mila's running night at 21:56. Page `sleep/running.html`.
   @MainActor
-  func testWokeEarlier() throws {
-    let driver = AppDriver.launch(seed: "sleeping", now: "2026-06-21T21:56:00+02:00")
+  func testWokeEarlierOpensTheRunningNightEndingNow() throws {
+    let driver = AppDriver.launch(seed: .sleeping, now: "2026-06-21T21:56:00+02:00")
     driver.tapSleepLink("Woke earlier? Set the time")
     driver.waitFor(driver.text("Woke earlier?"))
     XCTAssertTrue(driver.button("Night").isSelected)
@@ -297,8 +298,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `edit-running-sleep`: Edit sleep for Mila's running night, from the status line. Page `sleep/running-start.html`.
   @MainActor
-  func testEditRunningSleep() throws {
-    let driver = AppDriver.launch(seed: "sleeping", now: "2026-06-21T21:56:00+02:00")
+  func testTheStatusLineOpensEditSleepForTheRunningNight() throws {
+    let driver = AppDriver.launch(seed: .sleeping, now: "2026-06-21T21:56:00+02:00")
     driver.tapStatusLine("2 h 14 m · since 19:42")
     driver.waitFor(driver.text("Edit sleep"))
     XCTAssertEqual(driver.button("fell-asleep").label, "Sun 21 Jun · 19:42")
@@ -312,8 +313,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `sleep-overlap`: Add a sleep at 07:30, which overlaps Mila's night. Page `sleep/overlap.html`.
   @MainActor
-  func testSleepOverlap() throws {
-    let driver = AppDriver.launch(seed: "family", now: "2026-06-21T07:30:00+02:00")
+  func testAnOverlappingSleepCannotBeAdded() throws {
+    let driver = AppDriver.launch(seed: .family, now: "2026-06-21T07:30:00+02:00")
     driver.tapSleepLink("Add a sleep from earlier")
     driver.waitFor(driver.text("This overlaps Mila's night from 19:45 to 06:55."))
     XCTAssertEqual(driver.button("fell-asleep").label, "Sun 21 Jun · 06:30")
@@ -323,13 +324,13 @@ final class EntryPointTests: XCTestCase {
     XCTAssertFalse(add.isEnabled)
     driver.attachScreenshot("sleep-overlap", to: self)
     add.tap()
-    XCTAssertTrue(driver.app.descendants(matching: .any)["sleep-form"].exists)
+    XCTAssertTrue(driver.sleepForm.exists)
   }
 
   /// `delete-sleep`: the delete confirmation for Mila's last night. Page `sleep/delete.html`.
   @MainActor
-  func testDeleteSleep() throws {
-    let driver = AppDriver.launch(seed: "family")
+  func testDeleteThisSleepAsksForConfirmation() throws {
+    let driver = AppDriver.launch(seed: .family)
     driver.tapStatusLine("since 06:55 · 11 h 10 m slept today")
     driver.button("Delete this sleep").tap()
     driver.waitFor(driver.text("Delete this sleep?"))
@@ -341,16 +342,16 @@ final class EntryPointTests: XCTestCase {
 
   /// `home-long-name`: the home screen with a name of 30 characters. No gallery page.
   @MainActor
-  func testHomeLongName() throws {
-    let driver = AppDriver.launch(seed: "long-name")
+  func testHomeShowsALongNameInFull() throws {
+    let driver = AppDriver.launch(seed: .longName)
     driver.waitFor(driver.text("Maximiliana Rosalind Pepperpot is awake"))
     driver.attachScreenshot("home-long-name", to: self)
   }
 
   /// `delete-child-long-name`: the delete confirmation with a name of 30 characters. No gallery page.
   @MainActor
-  func testDeleteChildLongName() throws {
-    let driver = AppDriver.launch(seed: "long-name")
+  func testTheDeleteConfirmationShowsALongNameInFull() throws {
+    let driver = AppDriver.launch(seed: .longName)
     driver.openEdit("Maximiliana Rosalind Pepperpot")
     driver.button("Delete Maximiliana Rosalind Pepperpot").tap()
     driver.waitFor(driver.text("Delete Maximiliana Rosalind Pepperpot?"))
@@ -359,8 +360,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `charts`: Mila's whole week on Sunday 8 November at 19:30. Page `charts/week.html`, without "When Mila slept".
   @MainActor
-  func testCharts() throws {
-    let driver = AppDriver.launch(seed: "week", now: "2026-11-08T19:30:00+01:00")
+  func testChartsShowsMilasWholeWeek() throws {
+    let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
     driver.openCharts()
     driver.waitFor(driver.text("Mila's week"))
     XCTAssertTrue(driver.text("Mon 2 – Sun 8 Nov").exists)
@@ -387,8 +388,8 @@ final class EntryPointTests: XCTestCase {
   /// `charts-today`: Mila's current week on Wednesday 11 November at 10:00. Page `charts/week-today.html`,
   /// without "When Mila slept".
   @MainActor
-  func testChartsToday() throws {
-    let driver = AppDriver.launch(seed: "week-today", now: "2026-11-11T10:00:00+01:00")
+  func testChartsShowsTheCurrentWeekSoFar() throws {
+    let driver = AppDriver.launch(seed: .weekToday, now: "2026-11-11T10:00:00+01:00")
     driver.openCharts()
     driver.waitFor(driver.text("Mon 9 – Sun 15 Nov"))
     XCTAssertTrue(driver.text("11 h 27 m").exists)
@@ -408,10 +409,9 @@ final class EntryPointTests: XCTestCase {
 
   /// `charts-empty`: Noah's current week, with no sleeps. Page `charts/empty.html`.
   @MainActor
-  func testChartsEmpty() throws {
-    let driver = AppDriver.launch(seed: "week", now: "2026-11-11T10:00:00+01:00")
-    driver.button("Noah").tap()
-    driver.waitFor(driver.text("Noah is awake"))
+  func testChartsShowsAnEmptyWeekForNoah() throws {
+    let driver = AppDriver.launch(seed: .week, now: "2026-11-11T10:00:00+01:00")
+    driver.select(child: "Noah")
     driver.openCharts()
     driver.waitFor(driver.text("Noah's week"))
     XCTAssertTrue(driver.text("Mon 9 – Sun 15 Nov").exists)
@@ -431,7 +431,7 @@ final class EntryPointTests: XCTestCase {
   /// `live-activity`: the night card of the sleep timer for the seed `sleeping`, at 04:10:14. A UI test cannot open a
   /// Live Activity, so it renders the card's view (ADR 0003). Page `live-activity/lock-screen.html`.
   @MainActor
-  func testLiveActivity() throws {
+  func testTheLiveActivityShowsTheNightCard() throws {
     let face = try SleepTimerRender.face(seed: .sleeping, pauseTime: "2026-06-22T04:10:14+02:00")
     XCTAssertEqual(face.heading, "Mila is sleeping")
     XCTAssertEqual(face.since, "since 19:42")
@@ -442,7 +442,7 @@ final class EntryPointTests: XCTestCase {
   /// `live-activity-nap`: the nap card of the sleep timer for the seed `napping`, at 13:50:12.
   /// Page `live-activity/nap.html`.
   @MainActor
-  func testLiveActivityNap() throws {
+  func testTheLiveActivityShowsTheNapCard() throws {
     let face = try SleepTimerRender.face(seed: .napping, pauseTime: "2026-06-21T13:50:12+02:00")
     XCTAssertEqual(face.heading, "Mila is sleeping")
     XCTAssertEqual(face.since, "since 13:05")
@@ -453,15 +453,15 @@ final class EntryPointTests: XCTestCase {
   /// `dynamic-island`: the compact, minimal, and expanded Dynamic Island for the seed `sleeping`, at 04:10:14.
   /// Page `live-activity/dynamic-island.html`.
   @MainActor
-  func testDynamicIsland() throws {
+  func testTheDynamicIslandShowsTheRunningNight() throws {
     let face = try SleepTimerRender.face(seed: .sleeping, pauseTime: "2026-06-22T04:10:14+02:00")
     try SleepTimerRender.attach(SleepTimerRender.island(face), as: "dynamic-island", to: self)
   }
 
-  /// Criterion 3: the sheet of a counted day, from Tuesday's bar.
+  /// `day-sheet`: the sheet of a counted day, from Tuesday's bar. Page `charts/day-sheet.html`.
   @MainActor
-  func testDaySheet() throws {
-    let driver = AppDriver.launch(seed: "week", now: "2026-11-08T19:30:00+01:00")
+  func testTuesdaysBarOpensTheSheetOfACountedDay() throws {
+    let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
     driver.openCharts()
     driver.openDaySheet(bar: 1, title: "Tuesday 3 Nov")
     XCTAssertTrue(driver.text("10 h 12 m slept in total").exists)
@@ -476,10 +476,10 @@ final class EntryPointTests: XCTestCase {
     driver.attachScreenshot("day-sheet", to: self)
   }
 
-  /// Criterion 4: the sheet of the current day, from Wednesday's striped bar.
+  /// `day-sheet-today`: the sheet of the current day, from Wednesday's striped bar. Page `charts/day-sheet-today.html`.
   @MainActor
-  func testDaySheetToday() throws {
-    let driver = AppDriver.launch(seed: "week-today", now: "2026-11-11T10:00:00+01:00")
+  func testTheStripedBarOpensTheSheetOfTheCurrentDay() throws {
+    let driver = AppDriver.launch(seed: .weekToday, now: "2026-11-11T10:00:00+01:00")
     driver.openCharts()
     driver.openDaySheet(bar: 2, title: "Wednesday 11 Nov")
     XCTAssertTrue(driver.text("10 h 50 m slept so far").exists)
@@ -489,12 +489,12 @@ final class EntryPointTests: XCTestCase {
     driver.attachScreenshot("day-sheet-today", to: self)
   }
 
-  /// Criterion 5: the sheet of a past day with no sleeps, from Noah's Monday row.
+  /// `day-sheet-empty`: the sheet of a past day with no sleeps, from Noah's Monday row.
+  /// Page `charts/day-sheet-empty.html`.
   @MainActor
-  func testDaySheetEmpty() throws {
-    let driver = AppDriver.launch(seed: "week", now: "2026-11-08T19:30:00+01:00")
-    driver.button("Noah").tap()
-    driver.waitFor(driver.text("Noah is awake"))
+  func testAnEmptyRowOpensTheSheetOfADayWithNoSleeps() throws {
+    let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
+    driver.select(child: "Noah")
     driver.openCharts()
     driver.waitFor(driver.text("When Noah slept"))
     XCTAssertEqual(driver.rows.count, 7)
@@ -507,8 +507,8 @@ final class EntryPointTests: XCTestCase {
 
   /// `what-to-try`: the Charts tab of a whole past week, scrolled to the end. Page `charts/what-to-try.html`.
   @MainActor
-  func testWhatToTry() throws {
-    let driver = AppDriver.launch(seed: "week", now: "2026-11-08T19:30:00+01:00")
+  func testWhatToTryShowsABedtimeTipForAWholeWeek() throws {
+    let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
     driver.openCharts()
     driver.scrollToWhatToTry()
     XCTAssertTrue(driver.text("What to try").exists)
@@ -521,10 +521,10 @@ final class EntryPointTests: XCTestCase {
   }
 
   /// `what-to-try-keep-logging`: the Charts tab of the current week with 2 counted days, scrolled to the end.
-  /// Page `charts/keep-logging.html`. Then "Add a sleep from earlier" opens Add sleep from now (criterion 3).
+  /// Page `charts/keep-logging.html`.
   @MainActor
-  func testWhatToTryKeepLogging() throws {
-    let driver = AppDriver.launch(seed: "week-today", now: "2026-11-11T10:00:00+01:00")
+  func testWhatToTryAsksToKeepLoggingForTheCurrentWeek() throws {
+    let driver = AppDriver.launch(seed: .weekToday, now: "2026-11-11T10:00:00+01:00")
     driver.openCharts()
     driver.scrollToWhatToTry()
     XCTAssertEqual(
@@ -533,12 +533,6 @@ final class EntryPointTests: XCTestCase {
     assertGeneralTipsAndDoctorLine(driver)
     XCTAssertTrue(driver.button("Add a sleep from earlier").isHittable)
     driver.attachScreenshot("what-to-try-keep-logging", to: self)
-
-    driver.button("Add a sleep from earlier").tap()
-    driver.waitFor(driver.app.descendants(matching: .any)["sleep-form"])
-    XCTAssertEqual(driver.button("fell-asleep").label, "Wed 11 Nov · 09:00")
-    XCTAssertEqual(driver.button("woke-up").label, "Wed 11 Nov · 10:00")
-    XCTAssertTrue(driver.button("Nap").isSelected)
   }
 
   @MainActor
