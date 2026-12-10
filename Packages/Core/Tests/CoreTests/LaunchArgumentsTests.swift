@@ -73,7 +73,7 @@ import Testing
     "",
   ])
   func badNowNamesTheArgument(value: String) {
-    #expect(throws: LaunchArgumentError(argument: "--now", value: value)) {
+    #expect(throws: LaunchArgumentError.badDate(value)) {
       try LaunchArguments.parse([executable, "--test-mode", "--now", value])
     }
   }
@@ -90,15 +90,18 @@ import Testing
   }
 
   @Test func missingValueNamesTheArgument() {
-    #expect(throws: LaunchArgumentError(argument: "--now", value: nil)) {
+    #expect(throws: LaunchArgumentError.missingValue(argument: "--now")) {
       try LaunchArguments.parse([executable, "--test-mode", "--now"])
     }
+    #expect(
+      LaunchArgumentError.missingValue(argument: "--now").description == "Bad value for launch argument --now: missing")
   }
 
   @Test func errorDescriptionNamesTheArgumentAndValue() {
-    let error = LaunchArgumentError(argument: "--now", value: "tomorrow")
+    let error = LaunchArgumentError.badDate("tomorrow")
     #expect(error.description.contains("--now"))
     #expect(error.description.contains("tomorrow"))
+    #expect(error.description == "Bad value for launch argument --now: 'tomorrow'")
   }
 
   @Test func seedIsNoneByDefault() throws {
@@ -189,13 +192,14 @@ import Testing
   }
 
   @Test func unknownOrMissingSeedNamesTheArgument() {
-    #expect(throws: LaunchArgumentError(argument: "--seed", value: "families")) {
+    #expect(throws: LaunchArgumentError.unknownSeed("families")) {
       try LaunchArguments.parse([executable, "--test-mode", "--seed", "families"])
     }
-    #expect(throws: LaunchArgumentError(argument: "--seed", value: nil)) {
+    #expect(throws: LaunchArgumentError.missingValue(argument: "--seed")) {
       try LaunchArguments.parse([executable, "--test-mode", "--seed"])
     }
+    #expect(LaunchArgumentError.unknownSeed("x").description.hasPrefix("Bad value for launch argument --seed"))
     #expect(
-      LaunchArgumentError(argument: "--seed", value: "x").description.hasPrefix("Bad value for launch argument --seed"))
+      LaunchArgumentError.unknownSeed("families").description == "Bad value for launch argument --seed: 'families'")
   }
 }

@@ -1,19 +1,21 @@
 import Foundation
 
 /// A launch argument with a value that the app cannot use.
-public struct LaunchArgumentError: Error, Equatable, CustomStringConvertible {
-  /// The argument, such as `--now`.
-  public var argument: String
-  /// The value given, or `nil` when the value is missing.
-  public var value: String?
+public enum LaunchArgumentError: Error, Equatable, CustomStringConvertible {
+  /// The argument, such as `--now`, has no value.
+  case missingValue(argument: String)
+  /// The value of `--now` is not an ISO 8601 date with a UTC offset.
+  case badDate(String)
+  /// The value of `--seed` names no seed.
+  case unknownSeed(String)
 
-  public init(argument: String, value: String?) {
-    self.argument = argument
-    self.value = value
-  }
-
+  /// "Bad value for launch argument --now: 'tomorrow'", or "…: missing" for a missing value.
   public var description: String {
-    "Bad value for launch argument \(argument): \(value.map { "'\($0)'" } ?? "missing")"
+    switch self {
+    case .missingValue(let argument): "Bad value for launch argument \(argument): missing"
+    case .badDate(let value): "Bad value for launch argument \(LaunchArguments.now): '\(value)'"
+    case .unknownSeed(let value): "Bad value for launch argument \(LaunchArguments.seed): '\(value)'"
+    }
   }
 }
 
@@ -40,16 +42,17 @@ public enum LaunchArguments {
     arguments.contains(initCloudKitSchema) && !arguments.contains(testMode)
   }
 
-  public static func parse(_ arguments: [String]) throws(LaunchArgumentError) -> AppMode {
+  /// The mode that `arguments` give. Throws a `LaunchArgumentError` for a bad value in test mode.
+  public static func parse(_ arguments: [String]) throws -> AppMode {
     guard arguments.contains(testMode) else { return .normal }
 
     var environment = TestEnvironment.standard
     if let raw = try value(of: now, in: arguments) {
-      guard let date = parseDate(raw) else { throw LaunchArgumentError(argument: now, value: raw) }
+      guard let date = parseDate(raw) else { throw LaunchArgumentError.badDate(raw) }
       environment.now = date
     }
     if let raw = try value(of: seed, in: arguments) {
-      guard let value = Seed(rawValue: raw) else { throw LaunchArgumentError(argument: seed, value: raw) }
+      guard let value = Seed(rawValue: raw) else { throw LaunchArgumentError.unknownSeed(raw) }
       environment.seed = value
     }
     environment.failsWrites = arguments.contains(failWrites)
@@ -60,7 +63,7 @@ public enum LaunchArguments {
     guard let index = arguments.lastIndex(of: argument) else { return nil }
     let next = arguments.index(after: index)
     guard next < arguments.endIndex, !arguments[next].hasPrefix("--") else {
-      throw LaunchArgumentError(argument: argument, value: nil)
+      throw .missingValue(argument: argument)
     }
     return arguments[next]
   }
