@@ -11,12 +11,13 @@ struct NapTimeWidgetBundle: WidgetBundle {
 }
 
 /// The sleep timer on the Lock Screen and in the Dynamic Island.
-struct SleepTimerLiveActivity: Widget {
+private struct SleepTimerLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: SleepTimerAttributes.self) { context in
-      SleepTimerCard(face: face(context)) { awake(context) }
-        .activityBackgroundTint(SleepTimerColors(context.state.kind, avatarColorIndex: 0).card)
-        .activitySystemActionForegroundColor(SleepTimerColors(context.state.kind, avatarColorIndex: 0).ink)
+      let face = face(context)
+      SleepTimerCard(face: face) { awake(context) }
+        .activityBackgroundTint(face.colors.card)
+        .activitySystemActionForegroundColor(face.colors.ink)
     } dynamicIsland: { context in
       let face = face(context)
       return DynamicIsland {

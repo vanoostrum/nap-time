@@ -39,7 +39,7 @@ struct SleepTimerColors {
   /// The timer in the Dynamic Island, on black.
   var islandTimer: Color
 
-  init(_ kind: SleepKind, avatarColorIndex: Int) {
+  fileprivate init(_ kind: SleepKind, avatarColorIndex: Int) {
     if kind == .night {
       card = Theme.nightSkyMid
       ink = Theme.cream
