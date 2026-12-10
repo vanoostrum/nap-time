@@ -63,9 +63,9 @@ final class SleepEditFlowTests: XCTestCase {
     XCTAssertFalse(driver.button("Night").isSelected)
   }
 
-  /// Deleting Mila's only sleep leaves "0 m slept today". Cancel in the confirmation keeps it.
+  /// Cancel on the confirmation of "Delete this sleep" keeps the sleep, and Edit sleep stays open.
   @MainActor
-  func testDeleteTheOnlySleep() throws {
+  func testCancelOnTheSleepDeleteConfirmationKeepsTheSleep() throws {
     let driver = AppDriver.launch(seed: .family)
     driver.tapStatusLine("since 06:55 · 11 h 10 m slept today")
     driver.button("Delete this sleep").tap()
@@ -73,7 +73,13 @@ final class SleepEditFlowTests: XCTestCase {
     driver.button("confirm-cancel").tap()
     XCTAssertTrue(driver.text("Delete this sleep?").waitForNonExistence(timeout: 10))
     XCTAssertTrue(driver.button("Delete this sleep").exists)
+  }
 
+  /// Deleting Mila's only sleep leaves "0 m slept today".
+  @MainActor
+  func testDeletingMilasOnlySleepLeavesZeroMinutesSleptToday() throws {
+    let driver = AppDriver.launch(seed: .family)
+    driver.tapStatusLine("since 06:55 · 11 h 10 m slept today")
     driver.button("Delete this sleep").tap()
     driver.confirmDelete()
     driver.waitForFormToClose()

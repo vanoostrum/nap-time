@@ -50,6 +50,19 @@ final class WhatToTryFlowTests: XCTestCase {
     XCTAssertTrue(driver.button("Add a sleep from earlier").exists)
   }
 
+  /// On the current week, "Add a sleep from earlier" opens a nap that ends now.
+  @MainActor
+  func testAddASleepFromEarlierOnTheCurrentWeekStartsFromNow() throws {
+    let driver = AppDriver.launch(seed: .weekToday, now: "2026-11-11T10:00:00+01:00")
+    driver.openCharts()
+    driver.scrollToWhatToTry()
+    driver.button("Add a sleep from earlier").tap()
+    driver.waitFor(driver.sleepForm)
+    XCTAssertEqual(driver.button("fell-asleep").label, "Wed 11 Nov · 09:00")
+    XCTAssertEqual(driver.button("woke-up").label, "Wed 11 Nov · 10:00")
+    XCTAssertTrue(driver.button("Nap").isSelected)
+  }
+
   /// On an earlier week, "Add a sleep from earlier" starts inside that week's Sunday sleep day.
   @MainActor
   func testAddASleepFromEarlierOnAnEarlierWeek() throws {

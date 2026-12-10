@@ -79,7 +79,7 @@ final class FailureAlertFlowTests: XCTestCase {
   }
 
   @MainActor
-  func testAFailedSaveOrDeleteOfASleepKeepsTheFormWithTheRedText() throws {
+  func testAFailedSaveOfASleepKeepsTheFormWithTheRedText() throws {
     let driver = AppDriver.launch(seed: .family, failsWrites: true)
     driver.tapSleepLink("Add a sleep from earlier")
     driver.button("Add sleep").tap()
@@ -87,7 +87,11 @@ final class FailureAlertFlowTests: XCTestCase {
     XCTAssertTrue(driver.sleepForm.exists)
     driver.app.buttons["cancel"].tap()
     driver.waitForFormToClose()
+  }
 
+  @MainActor
+  func testAFailedDeleteOfASleepKeepsTheFormWithTheRedText() throws {
+    let driver = AppDriver.launch(seed: .family, failsWrites: true)
     driver.tapStatusLine("since 06:55 · 11 h 10 m slept today")
     driver.button("Delete this sleep").tap()
     driver.confirmDelete()

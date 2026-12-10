@@ -4,7 +4,7 @@ import XCTest
 /// so the family store fails to load. The home screen must still show.
 final class NormalModeLaunchTests: XCTestCase {
   @MainActor
-  func testNormalModeLaunch() throws {
+  func testHomeShowsWhenTheStoreFailsToLoad() throws {
     let app = XCUIApplication()
     app.launchArguments = []
     app.launch()
