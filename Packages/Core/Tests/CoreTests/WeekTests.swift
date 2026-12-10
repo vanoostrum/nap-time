@@ -3,7 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct WeekTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
   private let child = UUID()
   /// Mila's birthdate: 1 year old in November 2026, so 11–14 h.
   private let mila = BirthDate(year: 2025, month: 3, day: 12)!
@@ -74,9 +73,9 @@ import Testing
 
   @Test func daysAreCountedSoFarOrEmpty() {
     let sleeps = [
-      ended("2026-11-08T19:45:00+01:00", "2026-11-09T06:30:00+01:00", .night),
-      ended("2026-11-10T13:00:00+01:00", "2026-11-10T14:00:00+01:00"),
-      ended("2026-11-10T19:50:00+01:00", "2026-11-11T06:40:00+01:00", .night),
+      ended("2026-11-08T19:45:00+01:00", "2026-11-09T06:30:00+01:00", .night, childID: child),
+      ended("2026-11-10T13:00:00+01:00", "2026-11-10T14:00:00+01:00", childID: child),
+      ended("2026-11-10T19:50:00+01:00", "2026-11-11T06:40:00+01:00", .night, childID: child),
     ]
     let stats = stats(of: sleeps, week: (2026, 11, 9), now: "2026-11-11T10:00:00+01:00")
     #expect(stats.days.map(\.state) == [.counted, .counted, .soFar, .empty, .empty, .empty, .empty])
@@ -87,7 +86,7 @@ import Testing
   /// Criterion 2.
   @Test func aSleepAcross1800CountsWholeForTheSleepDayItStartsIn() {
     let stats = stats(
-      of: [ended("2026-11-03T17:30:00+01:00", "2026-11-03T18:30:00+01:00")], week: (2026, 11, 2),
+      of: [ended("2026-11-03T17:30:00+01:00", "2026-11-03T18:30:00+01:00", childID: child)], week: (2026, 11, 2),
       now: "2026-11-11T10:00:00+01:00")
     #expect(stats.days[1].total == 60 * 60)
     #expect(stats.days[2].total == 0)
@@ -96,7 +95,7 @@ import Testing
 
   @Test func aSleepThatEndsAt1800LeavesTheNextDayEmpty() {
     let stats = stats(
-      of: [ended("2026-11-03T17:00:00+01:00", "2026-11-03T18:00:00+01:00")], week: (2026, 11, 2),
+      of: [ended("2026-11-03T17:00:00+01:00", "2026-11-03T18:00:00+01:00", childID: child)], week: (2026, 11, 2),
       now: "2026-11-11T10:00:00+01:00")
     #expect(stats.days[1].state == .counted)
     #expect(stats.days[2].state == .empty)
@@ -113,7 +112,7 @@ import Testing
   @Test func onSundayAt1900WithANightSince1845SundayIsJudgedAndNextMondayIsSoFar() {
     let now = "2026-11-08T19:00:00+01:00"
     let sleeps = [
-      ended("2026-11-07T19:45:00+01:00", "2026-11-08T07:15:00+01:00", .night),
+      ended("2026-11-07T19:45:00+01:00", "2026-11-08T07:15:00+01:00", .night, childID: child),
       Sleep(id: UUID(), childID: child, start: date("2026-11-08T18:45:00+01:00"), end: nil, kind: .night),
     ]
     let opening = Week.opening(now: date(now), in: amsterdam)
@@ -130,8 +129,8 @@ import Testing
 
   @Test func theAverageAndInRangeUseOnlyCountedDays() {
     let sleeps = [
-      ended("2026-11-01T19:00:00+01:00", "2026-11-02T07:00:00+01:00", .night),  // Mon 12 h: in range
-      ended("2026-11-03T20:00:00+01:00", "2026-11-04T06:00:00+01:00", .night),  // Wed 10 h: too little
+      ended("2026-11-01T19:00:00+01:00", "2026-11-02T07:00:00+01:00", .night, childID: child),  // Mon 12 h: in range
+      ended("2026-11-03T20:00:00+01:00", "2026-11-04T06:00:00+01:00", .night, childID: child),  // Wed 10 h: too little
     ]
     let stats = stats(of: sleeps, week: (2026, 11, 2), now: "2026-11-11T10:00:00+01:00")
     #expect(stats.days.map(\.state) == [.counted, .empty, .counted, .empty, .empty, .empty, .empty])
@@ -143,10 +142,10 @@ import Testing
 
   @Test func theRangeLimitsAreInRange() {
     let sleeps = [
-      ended("2026-11-01T19:00:00+01:00", "2026-11-02T06:00:00+01:00", .night),  // 11 h
-      ended("2026-11-02T18:00:00+01:00", "2026-11-03T08:00:00+01:00", .night),  // 14 h
-      ended("2026-11-03T19:00:00+01:00", "2026-11-04T05:59:00+01:00", .night),  // 10 h 59 m
-      ended("2026-11-04T18:00:00+01:00", "2026-11-05T08:01:00+01:00", .night),  // 14 h 01 m
+      ended("2026-11-01T19:00:00+01:00", "2026-11-02T06:00:00+01:00", .night, childID: child),  // 11 h
+      ended("2026-11-02T18:00:00+01:00", "2026-11-03T08:00:00+01:00", .night, childID: child),  // 14 h
+      ended("2026-11-03T19:00:00+01:00", "2026-11-04T05:59:00+01:00", .night, childID: child),  // 10 h 59 m
+      ended("2026-11-04T18:00:00+01:00", "2026-11-05T08:01:00+01:00", .night, childID: child),  // 14 h 01 m
     ]
     let stats = stats(of: sleeps, week: (2026, 11, 2), now: "2026-11-11T10:00:00+01:00")
     #expect(stats.days.prefix(4).map(\.judgement) == [.inRange, .inRange, .tooLittle, .tooMuch])
@@ -175,7 +174,7 @@ import Testing
 
   /// Review focus 4: the clock goes back on Sunday 25 October 2026, so that sleep day is 25 hours long.
   @Test func theSleepDayWithTheChangeToWinterTimeCountsTheRealTimeAsleep() {
-    let night = ended("2026-10-24T19:00:00+02:00", "2026-10-25T07:00:00+01:00", .night)
+    let night = ended("2026-10-24T19:00:00+02:00", "2026-10-25T07:00:00+01:00", .night, childID: child)
     let stats = stats(of: [night], week: (2026, 10, 19), now: "2026-11-11T10:00:00+01:00")
     #expect(SleepDay(named: day(2026, 10, 25)).interval(in: amsterdam).duration == 25 * 3600)
     #expect(stats.days[6].total == 13 * 3600)
@@ -183,7 +182,8 @@ import Testing
 
   @Test func aWeekWithSleepsButNoCountedDayHasNoAverage() {
     let stats = stats(
-      of: [ended("2026-11-08T19:45:00+01:00", "2026-11-09T06:30:00+01:00", .night)], week: (2026, 11, 9),
+      of: [ended("2026-11-08T19:45:00+01:00", "2026-11-09T06:30:00+01:00", .night, childID: child)],
+      week: (2026, 11, 9),
       now: "2026-11-09T09:00:00+01:00")
     #expect(stats.hasSleep)
     #expect(stats.average == nil)
@@ -224,8 +224,8 @@ import Testing
 
   @Test func eachBarHasAnAccessibilityLabel() {
     let sleeps = [
-      ended("2026-11-08T19:45:00+01:00", "2026-11-09T06:30:00+01:00", .night),
-      ended("2026-11-10T19:50:00+01:00", "2026-11-11T06:40:00+01:00", .night),
+      ended("2026-11-08T19:45:00+01:00", "2026-11-09T06:30:00+01:00", .night, childID: child),
+      ended("2026-11-10T19:50:00+01:00", "2026-11-11T06:40:00+01:00", .night, childID: child),
     ]
     let stats = stats(of: sleeps, week: (2026, 11, 9), now: "2026-11-11T10:00:00+01:00")
     #expect(stats.days[0].accessibilityLabel == "Monday 9 Nov, 10 h 45 m")
@@ -238,10 +238,6 @@ import Testing
     WeekStats(
       week: Week(containing: SleepDay(named: day(monday.0, monday.1, monday.2))), sleeps: sleeps, birthDate: mila,
       now: date(now), in: amsterdam)
-  }
-
-  private func ended(_ start: String, _ end: String, _ kind: SleepKind = .nap) -> Sleep {
-    Sleep(id: UUID(), childID: child, start: date(start), end: date(end), kind: kind)
   }
 
   private func at(_ date: BirthDate, hour: Int) -> Date {

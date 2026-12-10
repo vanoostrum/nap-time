@@ -3,7 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct SleepFormModeTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
   private let mila = UUID()
   /// Sunday 21 June 2026, 21:56 and 30 seconds in Amsterdam.
   private let now = date("2026-06-21T21:56:30+02:00")
@@ -12,15 +11,15 @@ import Testing
 
   @Test("The status line opens the running sleep, and saving keeps it running")
   func theStatusLineOpensTheRunningSleep() {
-    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00")
+    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
     let tonight = running(from: "2026-06-21T19:42:00+02:00")
     #expect(SleepFormMode.statusLine(childSleeps: [lastNight, tonight]) == .runningStart(tonight))
   }
 
   @Test("With no running sleep, the status line opens the last sleep, in any order")
   func theStatusLineOpensTheLastSleep() {
-    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00")
-    let nap = ended("2026-06-21T13:05:00+02:00", "2026-06-21T14:00:00+02:00")
+    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
+    let nap = ended("2026-06-21T13:05:00+02:00", "2026-06-21T14:00:00+02:00", .night, childID: mila)
     #expect(SleepFormMode.statusLine(childSleeps: [lastNight, nap]) == .edit(nap))
     #expect(SleepFormMode.statusLine(childSleeps: [nap, lastNight]) == .edit(nap))
   }
@@ -41,7 +40,7 @@ import Testing
 
   @Test("While the child is awake, the sleep link adds a sleep with the start values of today")
   func theSleepLinkWhileAwakeAddsASleep() {
-    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00")
+    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
     let mode = SleepFormMode.sleepLink(childID: mila, childSleeps: [lastNight], now: now, in: amsterdam)
     #expect(mode == .new(SleepStartValues.today(now: now, in: amsterdam), childID: mila))
     #expect(mode.childID == mila)
@@ -52,7 +51,7 @@ import Testing
   @Test("Editing a running sleep keeps it running, and editing an ended sleep can delete it")
   func editingFollowsWhetherTheSleepRuns() {
     let tonight = running(from: "2026-06-21T19:42:00+02:00")
-    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00")
+    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
     #expect(SleepFormMode.editing(tonight) == .runningStart(tonight))
     #expect(SleepFormMode.editing(lastNight) == .edit(lastNight))
     #expect(SleepFormMode.editing(lastNight).childID == mila)
@@ -72,7 +71,7 @@ import Testing
 
   @Test("Editing an ended sleep starts with its saved times and type")
   func editingStartsWithTheSavedSleep() {
-    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00")
+    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
     let form = SleepFormMode.edit(lastNight).startValues(now: now, in: amsterdam)
     #expect(form.sleepID == lastNight.id)
     #expect(form.fellAsleep == lastNight.start)
@@ -107,7 +106,7 @@ import Testing
     let start = date("2026-06-21T13:00:00+02:00")
     let end = date("2026-06-21T14:00:00+02:00")
     let values = SleepStartValues(fellAsleep: start, wokeUp: end, kind: .nap)
-    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00")
+    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
     let new = SleepFormMode.new(values, childID: mila)
     #expect(new.durationHint(start: start, end: end, now: now, name: "Mila") == "1 h 00 m of sleep")
     #expect(
@@ -131,10 +130,6 @@ import Testing
   }
 
   // MARK: Helpers
-
-  private func ended(_ start: String, _ end: String) -> Sleep {
-    Sleep(id: UUID(), childID: mila, start: date(start), end: date(end), kind: .night)
-  }
 
   private func running(from start: String) -> Sleep {
     Sleep(id: UUID(), childID: mila, start: date(start), end: nil, kind: .night)

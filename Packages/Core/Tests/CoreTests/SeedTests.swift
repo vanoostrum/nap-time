@@ -3,7 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct SeedTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
 
   @Test func familyHasMilasLastNight() {
     #expect(
@@ -92,9 +91,7 @@ import Testing
   @Test func overlappingMergesIntoTheSleepsOfTheSpec() {
     let mila = UUID()
     let noah = UUID()
-    let sleeps = Seed.overlapping.sleeps.map { seed in
-      Sleep(id: UUID(), childID: seed.childIndex == 0 ? mila : noah, start: seed.start, end: seed.end, kind: seed.kind)
-    }
+    let sleeps = seedSleeps(.overlapping, childIDs: [0: mila, 1: noah])
     let merges = SleepMerge.merges(of: sleeps)
     #expect(merges.count == 2)
     let noahs = merges.first { $0.kept.childID == noah }
@@ -142,9 +139,7 @@ import Testing
   ])
   func milasStatusForEachSeed(seed: Seed, now: String, heading: String, line: String, sky: SkyPhase) {
     let childID = UUID()
-    let sleeps = seed.sleeps.filter { $0.childIndex == 0 }.map {
-      Sleep(id: UUID(), childID: childID, start: $0.start, end: $0.end, kind: $0.kind)
-    }
+    let sleeps = seedSleeps(seed, childIDs: [0: childID])
     let status = ChildStatus(sleeps: sleeps, now: date(now), in: amsterdam)
     #expect(status.heading(name: "Mila") == heading)
     #expect(status.line == line)
@@ -205,7 +200,7 @@ import Testing
   /// `charts/empty.html`: Noah's week on Wednesday 11 November at 10:00.
   @Test func noahsCurrentWeekIsEmptyAndHisArrowsGoBackToHisNap() {
     let childID = UUID()
-    let sleeps = sleeps(of: 1, in: Seed.week, childID: childID)
+    let sleeps = seedSleeps(Seed.week, childIDs: [1: childID])
     let now = date("2026-11-11T10:00:00+01:00")
     let week = Week.opening(now: now, in: amsterdam)
     let stats = WeekStats(
@@ -218,21 +213,15 @@ import Testing
     #expect(weeks.upperBound == week)
   }
 
-  private func sleeps(of childIndex: Int, in seed: Seed, childID: UUID) -> [Sleep] {
-    seed.sleeps.filter { $0.childIndex == childIndex }.map {
-      Sleep(id: UUID(), childID: childID, start: $0.start, end: $0.end, kind: $0.kind)
-    }
-  }
-
   private func milasWeek(_ seed: Seed, monday: BirthDate, now: String) -> WeekStats {
     WeekStats(
-      week: Week(containing: SleepDay(named: monday)), sleeps: sleeps(of: 0, in: seed, childID: UUID()),
+      week: Week(containing: SleepDay(named: monday)), sleeps: seedSleeps(seed, childIDs: [0: UUID()]),
       birthDate: seed.children[0].birthDate, now: date(now), in: amsterdam)
   }
 
   private func milasBedtime(_ seed: Seed, monday: BirthDate) -> UsualBedtime {
     let week = Week(containing: SleepDay(named: monday))
-    let nights = UsualBedtime.nights(of: sleeps(of: 0, in: seed, childID: UUID()), in: week, timeZone: amsterdam)
+    let nights = UsualBedtime.nights(of: seedSleeps(seed, childIDs: [0: UUID()]), in: week, timeZone: amsterdam)
     return UsualBedtime(nights: nights, in: amsterdam)
   }
 }

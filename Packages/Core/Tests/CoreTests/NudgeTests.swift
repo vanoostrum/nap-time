@@ -3,7 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct NudgeTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
   private let mila = Child(id: UUID(), name: "Mila", birthDate: BirthDate(year: 2025, month: 3, day: 12)!, photo: nil)
   private let noah = Child(id: UUID(), name: "Noah", birthDate: BirthDate(year: 2022, month: 2, day: 10)!, photo: nil)
 
@@ -167,7 +166,7 @@ import Testing
 
   /// Criterion 10.
   @Test func theSleepingSeedGivesOneLongSleepNudge() throws {
-    let sleeps = seedSleeps(.sleeping)
+    let sleeps = seedSleeps(.sleeping, childIDs: [0: mila.id, 1: noah.id])
     let found = sleeps.first { $0.isRunning }
     let running = try #require(found)
     let now = date("2026-06-21T21:56:00+02:00")
@@ -341,14 +340,9 @@ import Testing
   }
 
   private func schedule(seed: Seed, now: String) -> [Nudge] {
-    NudgeSchedule.nudges(children: [mila, noah], sleeps: seedSleeps(seed), now: date(now), timeZone: amsterdam)
-  }
-
-  private func seedSleeps(_ seed: Seed) -> [Sleep] {
-    let ids = [mila.id, noah.id]
-    return seed.sleeps.map {
-      Sleep(id: UUID(), childID: ids[$0.childIndex], start: $0.start, end: $0.end, kind: $0.kind)
-    }
+    NudgeSchedule.nudges(
+      children: [mila, noah], sleeps: seedSleeps(seed, childIDs: [0: mila.id, 1: noah.id]), now: date(now),
+      timeZone: amsterdam)
   }
 
   private func nudges(_ sleeps: [Sleep], now: Date) -> [Nudge] {
@@ -386,9 +380,5 @@ import Testing
 
   private func apply(_ sync: NudgeSync, to pending: [String]) -> [String] {
     pending.filter { !sync.idsToRemove.contains($0) } + sync.nudgesToAdd.map(\.id)
-  }
-
-  private func date(_ iso: String) -> Date {
-    ISO8601DateFormatter().date(from: iso)!
   }
 }

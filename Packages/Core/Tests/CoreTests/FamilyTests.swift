@@ -139,7 +139,6 @@ import Testing
   }
 
   @Test func theSleepDeleteTexts() {
-    let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
     let night = Sleep(
       id: UUID(), childID: UUID(), start: date("2026-06-20T19:45:00+02:00"), end: date("2026-06-21T06:55:00+02:00"),
       kind: .night)

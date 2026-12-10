@@ -3,7 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct WhatToTryTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
   private let child = UUID()
   /// Mila's birthdate: 1 year old in November 2026, so 11–14 h.
   private let mila = BirthDate(year: 2025, month: 3, day: 12)!
@@ -17,7 +16,7 @@ import Testing
   // MARK: The seeds
 
   @Test func theWeekSeedGivesTheBedtimeTipAndTheWindowOfTheGallery() throws {
-    let card = try #require(whatToTry(sleeps: seedSleeps(.week), now: sundayEvening))
+    let card = try #require(whatToTry(sleeps: seedSleeps(.week, childIDs: [0: child]), now: sundayEvening))
     guard case .tip(.bedtimesVary(let distance)) = card.content else {
       Issue.record("Expected the bedtime tip, got \(card.content)")
       return
@@ -41,7 +40,8 @@ import Testing
     let now = date("2026-11-11T10:00:00+01:00")
     let card = try #require(
       WhatToTry(
-        week: Week.current(now: now, in: amsterdam), sleeps: seedSleeps(.weekToday), birthDate: mila, now: now,
+        week: Week.current(now: now, in: amsterdam), sleeps: seedSleeps(.weekToday, childIDs: [0: child]),
+        birthDate: mila, now: now,
         in: amsterdam))
     #expect(card.content == .keepLogging(countedDays: 2))
     #expect(card.window == nil)
@@ -57,13 +57,16 @@ import Testing
     let now = date("2026-11-12T19:30:00+01:00")
     let current = Week.current(now: now, in: amsterdam)
     let threeDays = try #require(
-      WhatToTry(week: current, sleeps: seedSleeps(.weekToday), birthDate: mila, now: now, in: amsterdam))
+      WhatToTry(
+        week: current, sleeps: seedSleeps(.weekToday, childIDs: [0: child]), birthDate: mila, now: now, in: amsterdam))
     #expect(threeDays.content == .keepLogging(countedDays: 3))
     #expect(threeDays.message(name: "Mila").bold == "3 of 4 days so far.")
 
     let added = sleep("2026-11-11T18:30:00+01:00", "2026-11-11T19:30:00+01:00", .night)
     let fourDays = try #require(
-      WhatToTry(week: current, sleeps: seedSleeps(.weekToday) + [added], birthDate: mila, now: now, in: amsterdam))
+      WhatToTry(
+        week: current, sleeps: seedSleeps(.weekToday, childIDs: [0: child]) + [added], birthDate: mila, now: now,
+        in: amsterdam))
     guard case .tip = fourDays.content else {
       Issue.record("Expected a tip, got \(fourDays.content)")
       return
@@ -75,7 +78,8 @@ import Testing
     let week = Week.opening(now: now, in: amsterdam)
     #expect(week.title == "Mon 15 – Sun 21 Jun")
     let card = try #require(
-      WhatToTry(week: week, sleeps: seedSleeps(.family), birthDate: mila, now: now, in: amsterdam))
+      WhatToTry(week: week, sleeps: seedSleeps(.family, childIDs: [0: child]), birthDate: mila, now: now, in: amsterdam)
+    )
     #expect(card.content == .keepLogging(countedDays: 1))
     #expect(card.message(name: "Mila").bold == "1 of 4 days logged.")
   }
@@ -331,13 +335,6 @@ import Testing
     WhatToTry.message(
       content, window: window, range: RecommendedRange(birthDate: mila, on: week.sunday.name),
       isCurrentWeek: false, name: "Mila")
-  }
-
-  /// Mila's sleeps in the seed.
-  private func seedSleeps(_ seed: Seed) -> [Sleep] {
-    seed.sleeps.filter { $0.childIndex == 0 }.map {
-      Sleep(id: UUID(), childID: child, start: $0.start, end: $0.end, kind: $0.kind)
-    }
   }
 
   /// For each sleep day of November 2026 in `range`: the night before it from its bedtime to 06:30,

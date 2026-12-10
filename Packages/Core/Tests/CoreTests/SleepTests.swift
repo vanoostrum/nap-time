@@ -3,7 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct SleepTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
   private let utc = TimeZone(identifier: "UTC")!
   private let child = UUID()
 
@@ -182,10 +181,4 @@ import Testing
   private func sleep(_ start: String, _ end: String?, kind: SleepKind = .nap) -> Sleep {
     Sleep(id: UUID(), childID: child, start: date(start), end: end.map(date), kind: kind)
   }
-}
-
-func date(_ iso: String) -> Date {
-  let formatter = ISO8601DateFormatter()
-  formatter.formatOptions = [.withInternetDateTime]
-  return formatter.date(from: iso)!
 }

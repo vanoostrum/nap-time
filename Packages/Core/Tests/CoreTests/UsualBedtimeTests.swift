@@ -3,7 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct UsualBedtimeTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
   private let child = UUID()
 
   // MARK: Usual bedtime and wake-up time

@@ -123,7 +123,3 @@ import Testing
     #expect(limits.upperBound == day(2026, 6, 21))
   }
 }
-
-func day(_ year: Int, _ month: Int, _ day: Int) -> BirthDate {
-  BirthDate(year: year, month: month, day: day)!
-}

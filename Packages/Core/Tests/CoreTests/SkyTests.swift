@@ -3,7 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct SkyTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
 
   // MARK: Sun times
 

@@ -3,7 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct SleepTimerTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
   private let utc = TimeZone(identifier: "UTC")!
   private let mila = UUID()
   private let noah = UUID()

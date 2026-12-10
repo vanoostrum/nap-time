@@ -3,7 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct DaySheetTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
   private let child = UUID()
   /// Mila's birthdate: 1 year old in November 2026, so 11–14 h.
   private let mila = BirthDate(year: 2025, month: 3, day: 12)!
@@ -13,8 +12,8 @@ import Testing
   // MARK: Timeline segments
 
   @Test func aSleepInsideOneDayIsOneSegmentAtItsClockTime() {
-    let night = ended("2026-11-02T20:54:00+01:00", "2026-11-03T06:12:00+01:00", .night)
-    let nap = ended("2026-11-03T13:30:00+01:00", "2026-11-03T14:24:00+01:00")
+    let night = ended("2026-11-02T20:54:00+01:00", "2026-11-03T06:12:00+01:00", .night, childID: child)
+    let nap = ended("2026-11-03T13:30:00+01:00", "2026-11-03T14:24:00+01:00", childID: child)
     let segments = Timeline.segments(on: tuesday, sleeps: [nap, night], now: date(sundayEvening), in: amsterdam)
     #expect(segments.count == 2)
     #expect(segments[0].kind == .night)
@@ -27,7 +26,7 @@ import Testing
 
   /// Criterion 8.
   @Test func aSleepAcross1800IsCutIntoAPartOnEachDay() {
-    let nap = ended("2026-11-03T17:30:00+01:00", "2026-11-03T18:30:00+01:00")
+    let nap = ended("2026-11-03T17:30:00+01:00", "2026-11-03T18:30:00+01:00", childID: child)
     let now = date(sundayEvening)
     let onTuesday = Timeline.segments(on: tuesday, sleeps: [nap], now: now, in: amsterdam)
     let onWednesday = Timeline.segments(on: wednesday, sleeps: [nap], now: now, in: amsterdam)
@@ -51,7 +50,7 @@ import Testing
 
   @Test func onTheDayTheClockGoesBackTheSegmentSitsAtItsClockTimesAndTheTotalKeepsTheRealDuration() {
     // The clock goes back at 03:00 on Sunday 25 October 2026: 20:00 to 07:00 is 12 real hours.
-    let night = ended("2026-10-24T20:00:00+02:00", "2026-10-25T07:00:00+01:00", .night)
+    let night = ended("2026-10-24T20:00:00+02:00", "2026-10-25T07:00:00+01:00", .night, childID: child)
     let sunday = SleepDay(named: day(2026, 10, 25))
     let now = date("2026-10-26T10:00:00+01:00")
     let segments = Timeline.segments(on: sunday, sleeps: [night], now: now, in: amsterdam)
@@ -90,9 +89,9 @@ import Testing
   // MARK: The sleeps of a sleep day
 
   @Test func theSheetOfACountedDayListsItsSleepsOldestFirstWithTheTotalAndTheVerdict() {
-    let night = ended("2026-11-02T20:54:00+01:00", "2026-11-03T06:12:00+01:00", .night)
-    let nap = ended("2026-11-03T13:30:00+01:00", "2026-11-03T14:24:00+01:00")
-    let other = ended("2026-11-04T13:00:00+01:00", "2026-11-04T14:00:00+01:00")
+    let night = ended("2026-11-02T20:54:00+01:00", "2026-11-03T06:12:00+01:00", .night, childID: child)
+    let nap = ended("2026-11-03T13:30:00+01:00", "2026-11-03T14:24:00+01:00", childID: child)
+    let other = ended("2026-11-04T13:00:00+01:00", "2026-11-04T14:00:00+01:00", childID: child)
     let sheet = DaySheet(
       sleepDay: tuesday, sleeps: [other, nap, night], birthDate: mila, now: date(sundayEvening), in: amsterdam)
     #expect(sheet.title == "Tuesday 3 Nov")
@@ -109,8 +108,8 @@ import Testing
 
   /// Criterion 1: Theo's Wednesday 25 Nov.
   @Test func aNapFrom1600To1830CountsWholeSoTheSheetAddsUpTo11h26m() {
-    let night = ended("2026-11-24T22:44:00+01:00", "2026-11-25T07:40:00+01:00", .night)
-    let nap = ended("2026-11-25T16:00:00+01:00", "2026-11-25T18:30:00+01:00")
+    let night = ended("2026-11-24T22:44:00+01:00", "2026-11-25T07:40:00+01:00", .night, childID: child)
+    let nap = ended("2026-11-25T16:00:00+01:00", "2026-11-25T18:30:00+01:00", childID: child)
     let wednesday25 = SleepDay(named: day(2026, 11, 25))
     let sheet = DaySheet(
       sleepDay: wednesday25, sleeps: [nap, night], birthDate: mila, now: date("2026-11-25T21:00:00+01:00"),
@@ -123,7 +122,7 @@ import Testing
 
   /// Review focus 1, criteria 2 and 3.
   @Test func aNapFrom1730To1830ShowsWholeOnlyOnTheSheetOfTheDayItStartsIn() {
-    let nap = ended("2026-11-03T17:30:00+01:00", "2026-11-03T18:30:00+01:00")
+    let nap = ended("2026-11-03T17:30:00+01:00", "2026-11-03T18:30:00+01:00", childID: child)
     let now = date(sundayEvening)
     let earlier = DaySheet(sleepDay: tuesday, sleeps: [nap], birthDate: mila, now: now, in: amsterdam)
     #expect(earlier.items.map(\.startTime) == ["17:30"])
@@ -138,8 +137,8 @@ import Testing
 
   /// Criterion 3: a night that starts before 18:00 shows only on the earlier sheet.
   @Test func aNightFrom1745ShowsOnlyOnTheSheetOfTheDayItStartsIn() {
-    let night = ended("2026-11-03T17:45:00+01:00", "2026-11-04T06:15:00+01:00", .night)
-    let nap = ended("2026-11-04T13:00:00+01:00", "2026-11-04T14:00:00+01:00")
+    let night = ended("2026-11-03T17:45:00+01:00", "2026-11-04T06:15:00+01:00", .night, childID: child)
+    let nap = ended("2026-11-04T13:00:00+01:00", "2026-11-04T14:00:00+01:00", childID: child)
     let now = date(sundayEvening)
     #expect(tuesday.sleeps(startingIn: [nap, night], in: amsterdam) == [night])
     #expect(wednesday.sleeps(startingIn: [nap, night], in: amsterdam) == [nap])
@@ -150,7 +149,7 @@ import Testing
 
   /// Review focus 4.
   @Test func aSleepThatEndsAtExactly1800ShowsOnlyOnTheEarlierDay() {
-    let nap = ended("2026-11-03T17:00:00+01:00", "2026-11-03T18:00:00+01:00")
+    let nap = ended("2026-11-03T17:00:00+01:00", "2026-11-03T18:00:00+01:00", childID: child)
     let now = date(sundayEvening)
     #expect(tuesday.sleeps(startingIn: [nap], in: amsterdam) == [nap])
     #expect(wednesday.sleeps(startingIn: [nap], in: amsterdam).isEmpty)
@@ -161,7 +160,7 @@ import Testing
 
   /// Review focus 4.
   @Test func aSleepThatStartsAtExactly1800ShowsOnlyOnTheLaterDay() {
-    let night = ended("2026-11-03T18:00:00+01:00", "2026-11-04T06:00:00+01:00", .night)
+    let night = ended("2026-11-03T18:00:00+01:00", "2026-11-04T06:00:00+01:00", .night, childID: child)
     let week = stats(of: [night], now: date(sundayEvening))
     #expect(tuesday.sleeps(startingIn: [night], in: amsterdam).isEmpty)
     #expect(wednesday.sleeps(startingIn: [night], in: amsterdam) == [night])
@@ -190,7 +189,7 @@ import Testing
   }
 
   @Test func theCurrentDayCountsSoFar() {
-    let night = ended("2026-11-10T19:50:00+01:00", "2026-11-11T06:40:00+01:00", .night)
+    let night = ended("2026-11-10T19:50:00+01:00", "2026-11-11T06:40:00+01:00", .night, childID: child)
     let now = date("2026-11-11T10:00:00+01:00")
     let sheet = DaySheet(
       sleepDay: SleepDay(named: day(2026, 11, 11)), sleeps: [night], birthDate: mila, now: now, in: amsterdam)
@@ -216,7 +215,7 @@ import Testing
 
   /// Review focus 2, criterion 5: a nap from 17:30 that still runs at 18:20.
   @Test func aRunningSleepFromBefore1800KeepsItsDaySoFarAfter1800AndLeavesTheNewDayEmpty() {
-    let night = ended("2026-11-10T19:50:00+01:00", "2026-11-11T06:40:00+01:00", .night)
+    let night = ended("2026-11-10T19:50:00+01:00", "2026-11-11T06:40:00+01:00", .night, childID: child)
     let running = Sleep(id: UUID(), childID: child, start: date("2026-11-11T17:30:00+01:00"), end: nil, kind: .nap)
     let now = date("2026-11-11T18:20:00+01:00")
     let wednesday11 = SleepDay(named: day(2026, 11, 11))
@@ -253,9 +252,9 @@ import Testing
 
   /// Review focus 5.
   @Test func aNapMovedToAnotherDayLeavesTheFirstDayAndShowsInTheOther() {
-    let night = ended("2026-11-02T20:54:00+01:00", "2026-11-03T06:12:00+01:00", .night)
-    let wednesdayNight = ended("2026-11-03T19:30:00+01:00", "2026-11-04T06:30:00+01:00", .night)
-    var nap = ended("2026-11-03T13:30:00+01:00", "2026-11-03T14:24:00+01:00")
+    let night = ended("2026-11-02T20:54:00+01:00", "2026-11-03T06:12:00+01:00", .night, childID: child)
+    let wednesdayNight = ended("2026-11-03T19:30:00+01:00", "2026-11-04T06:30:00+01:00", .night, childID: child)
+    var nap = ended("2026-11-03T13:30:00+01:00", "2026-11-03T14:24:00+01:00", childID: child)
     let now = date(sundayEvening)
     let before = [night, nap, wednesdayNight]
     nap.start = date("2026-11-04T13:30:00+01:00")
@@ -276,7 +275,7 @@ import Testing
 
   /// Criterion 4: Wednesday holds only the tail of Tuesday's nap.
   @Test func aPastDayWithOnlyTheTailOfASleepFromTheDayBeforeIsEmpty() {
-    let nap = ended("2026-11-03T17:30:00+01:00", "2026-11-03T18:30:00+01:00")
+    let nap = ended("2026-11-03T17:30:00+01:00", "2026-11-03T18:30:00+01:00", childID: child)
     let week = stats(of: [nap], now: date(sundayEvening))
     #expect(week.days[1].state == .counted)
     #expect(week.days[1].total == 3600)
@@ -288,8 +287,8 @@ import Testing
 
   /// Review focus 3: the nap starts before the clock change at 18:00 and counts its real hour.
   @Test func onTheDayTheClockGoesBackANapAcross1800CountsItsRealDurationOnItsDay() {
-    let nap = ended("2026-10-25T17:30:00+01:00", "2026-10-25T18:30:00+01:00")
-    let night = ended("2026-10-24T20:00:00+02:00", "2026-10-25T07:00:00+01:00", .night)
+    let nap = ended("2026-10-25T17:30:00+01:00", "2026-10-25T18:30:00+01:00", childID: child)
+    let night = ended("2026-10-24T20:00:00+02:00", "2026-10-25T07:00:00+01:00", .night, childID: child)
     let sunday = SleepDay(named: day(2026, 10, 25))
     let sheet = DaySheet(
       sleepDay: sunday, sleeps: [night, nap], birthDate: mila, now: date("2026-10-26T10:00:00+01:00"), in: amsterdam)
@@ -297,7 +296,7 @@ import Testing
   }
 
   @Test func aPastDayWhoseOnlySleepEndsAtExactly1800IsEmptyAndNotCounted() {
-    let nap = ended("2026-11-03T17:00:00+01:00", "2026-11-03T18:00:00+01:00")
+    let nap = ended("2026-11-03T17:00:00+01:00", "2026-11-03T18:00:00+01:00", childID: child)
     let week = stats(of: [nap], now: date(sundayEvening))
     #expect(week.days[1].state == .counted)
     #expect(week.days[2].state == .empty)
@@ -371,10 +370,6 @@ import Testing
 
   private func stats(of sleeps: [Sleep], now: Date) -> WeekStats {
     WeekStats(week: Week(containing: tuesday), sleeps: sleeps, birthDate: mila, now: now, in: amsterdam)
-  }
-
-  private func ended(_ start: String, _ end: String, _ kind: SleepKind = .nap) -> Sleep {
-    Sleep(id: UUID(), childID: child, start: date(start), end: date(end), kind: kind)
   }
 
   private func sleep(_ values: SleepStartValues) -> Sleep {

@@ -198,10 +198,4 @@ import Testing
     #expect(
       LaunchArgumentError(argument: "--seed", value: "x").description.hasPrefix("Bad value for launch argument --seed"))
   }
-
-  private func date(_ iso: String) -> Date {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime]
-    return formatter.date(from: iso)!
-  }
 }
