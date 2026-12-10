@@ -89,7 +89,7 @@ final class SharingFlowTests: XCTestCase {
     driver.openSettings()
     driver.openChildRow("Maximiliana Rosalind Pepperpot")
     driver.button("Delete Maximiliana Rosalind Pepperpot").tap()
-    driver.app.buttons["confirm-delete"].tap()
+    driver.confirmDelete()
     driver.waitFor(driver.text("Add your child"))
   }
 

@@ -324,7 +324,7 @@ final class EntryPointTests: XCTestCase {
     XCTAssertFalse(add.isEnabled)
     driver.attachScreenshot("sleep-overlap", to: self)
     add.tap()
-    XCTAssertTrue(driver.app.descendants(matching: .any)["sleep-form"].exists)
+    XCTAssertTrue(driver.sleepForm.exists)
   }
 
   /// `delete-sleep`: the delete confirmation for Mila's last night. Page `sleep/delete.html`.
@@ -411,8 +411,7 @@ final class EntryPointTests: XCTestCase {
   @MainActor
   func testChartsEmpty() throws {
     let driver = AppDriver.launch(seed: .week, now: "2026-11-11T10:00:00+01:00")
-    driver.button("Noah").tap()
-    driver.waitFor(driver.text("Noah is awake"))
+    driver.select(child: "Noah")
     driver.openCharts()
     driver.waitFor(driver.text("Noah's week"))
     XCTAssertTrue(driver.text("Mon 9 – Sun 15 Nov").exists)
@@ -494,8 +493,7 @@ final class EntryPointTests: XCTestCase {
   @MainActor
   func testDaySheetEmpty() throws {
     let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
-    driver.button("Noah").tap()
-    driver.waitFor(driver.text("Noah is awake"))
+    driver.select(child: "Noah")
     driver.openCharts()
     driver.waitFor(driver.text("When Noah slept"))
     XCTAssertEqual(driver.rows.count, 7)
@@ -536,7 +534,7 @@ final class EntryPointTests: XCTestCase {
     driver.attachScreenshot("what-to-try-keep-logging", to: self)
 
     driver.button("Add a sleep from earlier").tap()
-    driver.waitFor(driver.app.descendants(matching: .any)["sleep-form"])
+    driver.waitFor(driver.sleepForm)
     XCTAssertEqual(driver.button("fell-asleep").label, "Wed 11 Nov · 09:00")
     XCTAssertEqual(driver.button("woke-up").label, "Wed 11 Nov · 10:00")
     XCTAssertTrue(driver.button("Nap").isSelected)

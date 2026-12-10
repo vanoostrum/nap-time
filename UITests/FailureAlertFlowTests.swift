@@ -52,7 +52,7 @@ final class FailureAlertFlowTests: XCTestCase {
     driver.openEdit("Mila")
     for _ in 0..<2 {
       driver.app.buttons["delete"].tap()
-      driver.confirmDeleteChild()
+      driver.confirmDelete()
       driver.closeAlert("Nap Time could not delete Mila", message: "Mila is still in your family. Try again.")
       XCTAssertTrue(driver.text("Edit child").exists)
       XCTAssertFalse(driver.app.buttons["confirm-delete"].exists)
@@ -68,7 +68,7 @@ final class FailureAlertFlowTests: XCTestCase {
     driver.openSettings()
     driver.openChildRow(longName)
     driver.app.buttons["delete"].tap()
-    driver.confirmDeleteChild()
+    driver.confirmDelete()
     driver.closeAlert(
       "Nap Time could not delete \(longName)", message: "\(longName) is still in your family. Try again.")
     XCTAssertTrue(driver.text("Edit child").exists)
@@ -84,16 +84,14 @@ final class FailureAlertFlowTests: XCTestCase {
     driver.tapSleepLink("Add a sleep from earlier")
     driver.button("Add sleep").tap()
     driver.waitFor(driver.text("Nap Time could not save this. Try again."))
-    XCTAssertTrue(driver.app.descendants(matching: .any)["sleep-form"].exists)
+    XCTAssertTrue(driver.sleepForm.exists)
     driver.app.buttons["cancel"].tap()
     driver.waitForFormToClose()
 
     driver.tapStatusLine("since 06:55 · 11 h 10 m slept today")
     driver.button("Delete this sleep").tap()
-    let confirm = driver.app.buttons["confirm-delete"]
-    driver.waitFor(confirm)
-    confirm.tap()
+    driver.confirmDelete()
     driver.waitFor(driver.text("Nap Time could not delete this. Try again."))
-    XCTAssertTrue(driver.app.descendants(matching: .any)["sleep-form"].exists)
+    XCTAssertTrue(driver.sleepForm.exists)
   }
 }

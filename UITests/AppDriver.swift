@@ -89,6 +89,12 @@ struct AppDriver {
     XCTAssertTrue(wheels.firstMatch.disappears(within: 10))
   }
 
+  /// Taps a child's avatar, and waits until the home screen shows that child awake.
+  func select(child name: String, file: StaticString = #filePath, line: UInt = #line) {
+    button(name).tap()
+    waitFor(text(ChildStatus.heading(name: name, isSleeping: false)), file: file, line: line)
+  }
+
   /// Touches and holds a child's avatar, which opens Edit child.
   func openEdit(_ name: String) {
     let avatar = button(name)
@@ -102,9 +108,10 @@ struct AppDriver {
     waitFor(text("Edit child"))
   }
 
-  /// Taps Delete on the delete confirmation of Edit child, after it shows and can take a tap.
-  /// Every UI test that deletes a child uses this: a tap before the confirmation shows fails on a busy simulator.
-  func confirmDeleteChild(file: StaticString = #filePath, line: UInt = #line) {
+  /// Taps the red button of a delete confirmation, after it shows and can take a tap.
+  /// Every UI test that confirms a delete, of a child or a sleep, uses this: a tap before the confirmation shows fails
+  /// on a busy simulator.
+  func confirmDelete(file: StaticString = #filePath, line: UInt = #line) {
     let confirm = app.buttons["confirm-delete"]
     waitFor(confirm, file: file, line: line)
     if confirm.isHittable {
@@ -124,7 +131,7 @@ struct AppDriver {
     waitFor(status)
     XCTAssertEqual(status.label, line)
     status.tap()
-    waitFor(app.descendants(matching: .any)["sleep-form"])
+    waitFor(sleepForm)
   }
 
   /// Taps "Add a sleep from earlier" or "Woke earlier? Set the time" below the main button.
@@ -132,13 +139,13 @@ struct AppDriver {
     let link = button(label)
     waitFor(link)
     link.tap()
-    waitFor(app.descendants(matching: .any)["sleep-form"])
+    waitFor(sleepForm)
   }
 
   /// Waits until the sleep form has closed.
   func waitForFormToClose(file: StaticString = #filePath, line: UInt = #line) {
     XCTAssertTrue(
-      app.descendants(matching: .any)["sleep-form"].disappears(within: 10), "The sleep form is still open",
+      sleepForm.disappears(within: 10), "The sleep form is still open",
       file: file,
       line: line)
   }
@@ -172,6 +179,9 @@ struct AppDriver {
 
   /// The open day sheet.
   var daySheet: XCUIElement { app.descendants(matching: .any)["day-sheet"] }
+
+  /// The open sleep form: Add a sleep, Edit sleep, or the running sleep's form.
+  var sleepForm: XCUIElement { app.descendants(matching: .any)["sleep-form"] }
 
   /// Taps a timeline row, such as "Tuesday 3 Nov details", and waits for the day sheet with that day's title.
   func openDaySheet(row label: String, title: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -233,23 +243,25 @@ struct AppDriver {
     waitFor(app.descendants(matching: .any)["settings"])
   }
 
+  /// The child rows in Settings.
+  private var childRowElements: XCUIElementQuery {
+    app.descendants(matching: .any).matching(identifier: "child-row")
+  }
+
   /// The child rows in Settings, by name, top first.
   var childRows: [String] {
-    let rows = app.descendants(matching: .any).matching(identifier: "child-row")
-    return (0..<rows.count).map { rows.element(boundBy: $0).label }
+    (0..<childRowElements.count).map { childRowElements.element(boundBy: $0).label }
   }
 
   /// The second line of each child row in Settings, top first, such as "1 year · 11–14 h", with
   /// ", Only on this phone" for a child only on this phone.
   var childRowValues: [String] {
-    let rows = app.descendants(matching: .any).matching(identifier: "child-row")
-    return (0..<rows.count).map { (rows.element(boundBy: $0).value as? String) ?? "" }
+    (0..<childRowElements.count).map { (childRowElements.element(boundBy: $0).value as? String) ?? "" }
   }
 
   /// Taps a child's row in Settings and waits for Edit child.
   func openChildRow(_ name: String) {
-    let row = app.descendants(matching: .any).matching(identifier: "child-row")
-      .matching(NSPredicate(format: "label == %@", name)).firstMatch
+    let row = childRowElements.matching(NSPredicate(format: "label == %@", name)).firstMatch
     waitFor(row)
     row.tap()
     waitFor(text("Edit child"))
@@ -272,12 +284,9 @@ struct AppDriver {
     XCTAssertTrue(alert.disappears(within: 10), "The alert is still open", file: file, line: line)
   }
 
+  /// Saves a screenshot of the app as `<entry point>.png`.
   func attachScreenshot(_ entryPoint: String, to testCase: XCTestCase) {
-    let attachment = XCTAttachment(
-      data: app.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
-    attachment.name = "\(entryPoint).png"
-    attachment.lifetime = .keepAlways
-    testCase.add(attachment)
+    testCase.attachEntryPoint(entryPoint, png: app.screenshot().pngRepresentation)
   }
 }
 

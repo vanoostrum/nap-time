@@ -75,7 +75,7 @@ final class SleepEditFlowTests: XCTestCase {
     XCTAssertTrue(driver.button("Delete this sleep").exists)
 
     driver.button("Delete this sleep").tap()
-    driver.button("Delete sleep").tap()
+    driver.confirmDelete()
     driver.waitForFormToClose()
     driver.waitFor(driver.text("0 m slept today"))
     XCTAssertTrue(driver.text("Mila is awake").exists)
@@ -113,10 +113,9 @@ final class SleepEditFlowTests: XCTestCase {
   func testTheStatusLineWithNoSleepsOpensNothing() throws {
     let driver = AppDriver.launch(seed: .family)
     driver.waitFor(driver.button("Noah"))
-    driver.button("Noah").tap()
-    driver.waitFor(driver.text("Noah is awake"))
+    driver.select(child: "Noah")
     XCTAssertFalse(driver.app.buttons["status-line"].exists)
     driver.text("0 m slept today").tap()
-    XCTAssertFalse(driver.app.descendants(matching: .any)["sleep-form"].waitForExistence(timeout: 2))
+    XCTAssertFalse(driver.sleepForm.waitForExistence(timeout: 2))
   }
 }

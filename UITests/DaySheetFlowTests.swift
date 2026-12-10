@@ -37,7 +37,7 @@ final class DaySheetFlowTests: XCTestCase {
     driver.openCharts()
     driver.openDaySheet(bar: 1, title: "Tuesday 3 Nov")
     driver.button("Edit nap").tap()
-    driver.waitFor(driver.app.descendants(matching: .any)["sleep-form"])
+    driver.waitFor(driver.sleepForm)
     XCTAssertEqual(driver.button("fell-asleep").label, "Tue 3 Nov · 13:30")
     XCTAssertEqual(driver.button("woke-up").label, "Tue 3 Nov · 14:24")
     driver.button("Night").tap()
@@ -54,8 +54,7 @@ final class DaySheetFlowTests: XCTestCase {
   @MainActor
   func testDeletingTheOnlySleepOfADay() throws {
     let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
-    driver.button("Noah").tap()
-    driver.waitFor(driver.text("Noah is awake"))
+    driver.select(child: "Noah")
     driver.openCharts()
     driver.waitFor(driver.text("Mon 2 – Sun 8 Nov"))
     XCTAssertEqual(driver.bars.count, 1)
@@ -66,9 +65,9 @@ final class DaySheetFlowTests: XCTestCase {
     driver.openDaySheet(bar: 0, title: "Tuesday 3 Nov")
     XCTAssertTrue(driver.text("13:00 → 14:30").exists)
     driver.button("Edit nap").tap()
-    driver.waitFor(driver.app.descendants(matching: .any)["sleep-form"])
+    driver.waitFor(driver.sleepForm)
     driver.button("Delete this sleep").tap()
-    driver.button("Delete sleep").tap()
+    driver.confirmDelete()
     driver.waitForFormToClose()
     driver.waitFor(driver.daySheet)
     driver.waitFor(driver.text("No sleeps logged"))
@@ -99,7 +98,7 @@ final class DaySheetFlowTests: XCTestCase {
     XCTAssertTrue(driver.text("2 h 14 m").exists)
     XCTAssertTrue(driver.text("So far").exists)
     driver.button("Edit night").tap()
-    driver.waitFor(driver.app.descendants(matching: .any)["sleep-form"])
+    driver.waitFor(driver.sleepForm)
     XCTAssertTrue(driver.text("Still asleep").exists)
     XCTAssertFalse(driver.button("Delete this sleep").exists)
   }
@@ -108,12 +107,11 @@ final class DaySheetFlowTests: XCTestCase {
   @MainActor
   func testAddingASleepFromAnEmptyDayShowsItOnTheSheet() throws {
     let driver = AppDriver.launch(seed: .week, now: "2026-11-08T19:30:00+01:00")
-    driver.button("Noah").tap()
-    driver.waitFor(driver.text("Noah is awake"))
+    driver.select(child: "Noah")
     driver.openCharts()
     driver.openDaySheet(row: "Monday 2 Nov details", title: "Monday 2 Nov")
     driver.button("+ Add a sleep to this day").tap()
-    driver.waitFor(driver.app.descendants(matching: .any)["sleep-form"])
+    driver.waitFor(driver.sleepForm)
     // 19:30 is on the evening before Monday 2 Nov, 1 November.
     XCTAssertEqual(driver.button("fell-asleep").label, "Sun 1 Nov · 18:30")
     XCTAssertEqual(driver.button("woke-up").label, "Sun 1 Nov · 19:30")

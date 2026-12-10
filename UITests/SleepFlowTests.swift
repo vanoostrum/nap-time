@@ -78,8 +78,7 @@ final class SleepFlowTests: XCTestCase {
     driver.waitFor(driver.button("Wake up"))
     XCTAssertTrue(driver.text("Mila is sleeping").exists)
 
-    driver.button("Noah").tap()
-    driver.waitFor(driver.text("Noah is awake"))
+    driver.select(child: "Noah")
     XCTAssertTrue(driver.button("Nap time").exists)
     XCTAssertFalse(driver.button("Wake up").exists)
   }
@@ -92,8 +91,7 @@ final class SleepFlowTests: XCTestCase {
     driver.waitFor(driver.text("Mila is sleeping"))
     driver.waitForSky(.sunset)
 
-    driver.button("Noah").tap()
-    driver.waitFor(driver.text("Noah is awake"))
+    driver.select(child: "Noah")
     XCTAssertTrue(driver.button("Sleep time").exists)
     driver.waitForSky(.sunset)
 

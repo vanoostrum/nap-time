@@ -31,8 +31,7 @@ final class ChildFlowTests: XCTestCase {
     XCTAssertEqual(driver.avatars.count, 2)
 
     // Tapping an avatar selects that child.
-    driver.button("Lou").tap()
-    driver.waitFor(driver.text("Lou is awake"))
+    driver.select(child: "Lou")
     XCTAssertFalse(driver.text("Noa is awake").exists)
 
     // Cancel adds no child.
@@ -76,14 +75,14 @@ final class ChildFlowTests: XCTestCase {
     // Mila is selected. Deleting her selects Noah, the first remaining child.
     driver.openEdit("Mila")
     driver.button("Delete Mila").tap()
-    driver.confirmDeleteChild()
+    driver.confirmDelete()
     driver.waitFor(driver.text("Noah is awake"))
     XCTAssertEqual(driver.avatars.count, 1)
 
     // Deleting the last child opens "Add your child".
     driver.openEdit("Noah")
     driver.button("Delete Noah").tap()
-    driver.confirmDeleteChild()
+    driver.confirmDelete()
     driver.waitFor(driver.text("Add your child"))
   }
 }
