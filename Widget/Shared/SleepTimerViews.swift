@@ -92,7 +92,7 @@ struct SleepTimerCard<Awake: View>: View {
 }
 
 /// The child's initial on the child's colour, with a ring.
-struct SleepTimerAvatar: View {
+private struct SleepTimerAvatar: View {
   let face: SleepTimerFace
   let size: CGFloat
   let letterSize: CGFloat
@@ -110,7 +110,7 @@ struct SleepTimerAvatar: View {
 }
 
 /// The "Awake" pill: gold on a night, navy on a nap.
-struct SleepTimerAwakeStyle: ButtonStyle {
+private struct SleepTimerAwakeStyle: ButtonStyle {
   let colors: SleepTimerColors
   let height: CGFloat
   let padding: CGFloat

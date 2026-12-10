@@ -28,10 +28,10 @@ enum Theme {
   static let gold = Color(hex: 0xF2C879)
   static let goldShadow = Color(hex: 0x9C7A36)
   static let nightTab = Color(hex: 0x2A3360)
-  static let avatarNightColors = [Color(hex: 0x6E4A3A), Color(hex: 0x2E5248)]
+  private static let avatarNightColors = [Color(hex: 0x6E4A3A), Color(hex: 0x2E5248)]
   static let navy = Color(hex: 0x13355C)
   static let navyShadow = Color(hex: 0x0A1F38)
-  static let avatarColors = [Color(hex: 0xFF9F68), Color(hex: 0x9FE3C6)]
+  private static let avatarColors = [Color(hex: 0xFF9F68), Color(hex: 0x9FE3C6)]
   static let inRange = Color(hex: 0x1E7F5C)
   static let tooLittle = Color(hex: 0xC8402A)
   static let tooMuch = Color(hex: 0x6A4BD8)
