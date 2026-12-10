@@ -35,7 +35,7 @@ public enum LaunchArguments {
   public static let now = "--now"
   public static let seed = "--seed"
   public static let failWrites = "--fail-writes"
-  public static let initCloudKitSchema = "--init-cloudkit-schema"
+  static let initCloudKitSchema = "--init-cloudkit-schema"
 
   /// `true` when the arguments hold `--init-cloudkit-schema` and not `--test-mode`.
   public static func initializesCloudKitSchema(_ arguments: [String]) -> Bool {

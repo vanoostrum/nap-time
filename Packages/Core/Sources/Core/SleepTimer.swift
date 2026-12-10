@@ -3,16 +3,16 @@ import Foundation
 /// One sleep timer on this phone, as the app reads it from a Live Activity that is pending or showing.
 public struct SleepTimerSnapshot: Equatable, Sendable {
   /// The id of the Live Activity.
-  public var id: String
-  public var childID: UUID
-  public var sleepID: UUID
+  var id: String
+  var childID: UUID
+  var sleepID: UUID
   /// The start of the sleep that the timer counts from.
-  public var start: Date
-  public var kind: SleepKind
+  var start: Date
+  var kind: SleepKind
   /// The scheduled start of the Live Activity, or `nil` for a timer that started at once.
-  public var showsFrom: Date?
+  var showsFrom: Date?
   /// True when the Live Activity shows, false while it waits for its scheduled start.
-  public var isShowing: Bool
+  var isShowing: Bool
 
   public init(
     id: String, childID: UUID, sleepID: UUID, start: Date, kind: SleepKind, showsFrom: Date?, isShowing: Bool

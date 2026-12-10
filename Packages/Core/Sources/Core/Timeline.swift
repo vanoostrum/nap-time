@@ -33,7 +33,7 @@ public enum Timeline {
   /// The timeline shows clock time, so a sleep that crosses 18:00 has a part in each row, though it counts only
   /// for the day it starts in. A segment sits at its clock times, so on the day the clock changes the row still
   /// spans 24 hours.
-  public static func segments(on sleepDay: SleepDay, sleeps: [Sleep], now: Date, in timeZone: TimeZone)
+  static func segments(on sleepDay: SleepDay, sleeps: [Sleep], now: Date, in timeZone: TimeZone)
     -> [TimelineSegment]
   {
     let interval = sleepDay.interval(in: timeZone)
@@ -82,12 +82,12 @@ public struct DaySheet: Sendable {
     public let editLabel: String
   }
 
-  public let sleepDay: SleepDay
+  let sleepDay: SleepDay
   public let items: [Item]
   /// The full durations of the sleeps that start in the sleep day. A running sleep counts until now.
-  public let total: TimeInterval
+  let total: TimeInterval
   /// True when 18:00 on the named date has passed and none of the day's sleeps runs.
-  public let hasEnded: Bool
+  let hasEnded: Bool
   private let range: RecommendedRange
 
   /// `sleeps` are the sleeps of one child, born on `birthDate`.

@@ -31,7 +31,7 @@ public enum SleepProblem: Hashable, Sendable {
 /// The rule that says whether the sleep form, and `FamilyStore.saveSleep`, can save a sleep.
 public enum SleepSaveRule {
   /// The longest sleep that the form saves. "Wake up" keeps a longer one.
-  public static let longest: TimeInterval = 24 * 3600
+  private static let longest: TimeInterval = 24 * 3600
 
   /// The first problem of `sleep`, or `nil` when it can be saved.
   ///
@@ -56,19 +56,13 @@ public enum SleepSaveRule {
 
 /// The values that "Add a sleep from earlier" starts with.
 public struct SleepStartValues: Hashable, Sendable {
-  public let fellAsleep: Date
-  public let wokeUp: Date
+  let fellAsleep: Date
+  let wokeUp: Date
   /// The night-or-nap guess from `fellAsleep`.
-  public let kind: SleepKind
-
-  public init(fellAsleep: Date, wokeUp: Date, kind: SleepKind) {
-    self.fellAsleep = fellAsleep
-    self.wokeUp = wokeUp
-    self.kind = kind
-  }
+  let kind: SleepKind
 
   /// For the current sleep day: "Woke up" at `now` rounded down to 5 minutes, "Fell asleep" 1 hour before.
-  public static func today(now: Date, in timeZone: TimeZone) -> SleepStartValues {
+  static func today(now: Date, in timeZone: TimeZone) -> SleepStartValues {
     let calendar = Calendar.gregorian(in: timeZone)
     let parts = calendar.dateComponents([.minute, .second, .nanosecond], from: now)
     let extra = TimeInterval((parts.minute ?? 0) % 5 * 60 + (parts.second ?? 0)) + Double(parts.nanosecond ?? 0) / 1e9
@@ -81,7 +75,7 @@ public struct SleepStartValues: Hashable, Sendable {
   /// For another sleep day, so the whole sleep lies inside `sleepDay`: "Woke up" at the clock time of `now`
   /// rounded down to 5 minutes, on the evening before from 19:00 to 23:59 and on the named date otherwise,
   /// and "Fell asleep" 1 hour before. When "Woke up" would pass 18:00 on the named date, it is 17:00 to 18:00.
-  public static func on(_ sleepDay: SleepDay, now: Date, in timeZone: TimeZone) -> SleepStartValues {
+  static func on(_ sleepDay: SleepDay, now: Date, in timeZone: TimeZone) -> SleepStartValues {
     let calendar = Calendar.gregorian(in: timeZone)
     let clock = calendar.dateComponents([.hour, .minute], from: now)
     let hour = clock.hour ?? 0

@@ -51,12 +51,12 @@ public struct CalendarDate: Hashable, Comparable, Sendable, CustomStringConverti
     (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
   }
 
-  public func adding(days: Int) -> CalendarDate {
+  func adding(days: Int) -> CalendarDate {
     CalendarDate(dayNumber: dayNumber + days)
   }
 
   /// The same day `years` earlier, or the last day of the month when that day does not exist.
-  public func subtracting(years: Int) -> CalendarDate {
+  func subtracting(years: Int) -> CalendarDate {
     let year = self.year - years
     return CalendarDate(uncheckedYear: year, month: month, day: min(day, Self.daysIn(year: year, month: month)))
   }

@@ -1,6 +1,7 @@
-import Core
 import Foundation
 import Testing
+
+@testable import Core
 
 @Suite struct LaunchArgumentsTests {
   private let executable = "/path/to/NapTime"

@@ -9,7 +9,7 @@ public struct RecommendedRange: Equatable, Sendable, CustomStringConvertible {
   public let lowerHours: Int
   public let upperHours: Int
 
-  public init(birthDate: CalendarDate, on today: CalendarDate) {
+  init(birthDate: CalendarDate, on today: CalendarDate) {
     let months = Age(of: birthDate, on: today).months
     (lowerHours, upperHours) =
       switch months {

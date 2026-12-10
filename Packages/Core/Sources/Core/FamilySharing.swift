@@ -14,7 +14,7 @@ public enum FamilySharing: Hashable, Sendable {
   case noICloud
 
   /// The name that the texts use when a participant gives no given name.
-  public static let unnamed = "your partner"
+  private static let unnamed = "your partner"
 
   /// The state that the facts of the shares and the iCloud account give.
   public init(_ facts: ShareFacts) {
@@ -89,14 +89,14 @@ public enum SettingsShareButton: Hashable, Sendable {
   }
 
   /// The alert when the iCloud sharing sheet cannot open.
-  public var failureTitle: String {
+  var failureTitle: String {
     switch self {
     case .invite: "Could not start the invite"
     case .manage: "Could not open sharing"
     }
   }
 
-  public static let failureText = "Check your connection and try again."
+  static let failureText = "Check your connection and try again."
 }
 
 /// The facts of the family share and the iCloud account, as CloudKit gives them.

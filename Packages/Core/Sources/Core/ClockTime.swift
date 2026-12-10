@@ -1,9 +1,9 @@
 import Foundation
 
 /// A duration as the app shows it.
-public enum SleepDuration {
+enum SleepDuration {
   /// "45 m" under 1 hour, else "2 h 14 m" or "12 h 05 m". Seconds are dropped.
-  public static func text(_ duration: TimeInterval) -> String {
+  static func text(_ duration: TimeInterval) -> String {
     let minutes = max(0, Int(duration / 60))
     guard minutes >= 60 else { return "\(minutes) m" }
     return "\(minutes / 60) h \(twoDigits(minutes % 60)) m"

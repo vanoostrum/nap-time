@@ -3,15 +3,15 @@ import Foundation
 /// Seven sleep days, from Monday to Sunday.
 public struct Week: Hashable, Comparable, Sendable {
   /// The name of the first sleep day.
-  public let monday: CalendarDate
+  let monday: CalendarDate
 
   /// The week that holds `day`.
-  public init(containing day: SleepDay) {
+  init(containing day: SleepDay) {
     monday = day.name.adding(days: -day.name.weekdayFromMonday)
   }
 
   /// The week that holds the current sleep day. On Sunday from 18:00 to midnight, that is the next week.
-  public static func current(now: Date, in timeZone: TimeZone) -> Week {
+  static func current(now: Date, in timeZone: TimeZone) -> Week {
     Week(containing: SleepDay(containing: now, in: timeZone))
   }
 
@@ -31,15 +31,15 @@ public struct Week: Hashable, Comparable, Sendable {
     return first...max(first, current(now: now, in: timeZone))
   }
 
-  public var days: [SleepDay] { (0..<7).map { SleepDay(named: monday.adding(days: $0)) } }
+  var days: [SleepDay] { (0..<7).map { SleepDay(named: monday.adding(days: $0)) } }
 
-  public var sunday: SleepDay { SleepDay(named: monday.adding(days: 6)) }
+  var sunday: SleepDay { SleepDay(named: monday.adding(days: 6)) }
 
   public func adding(weeks: Int) -> Week {
     Week(containing: SleepDay(named: monday.adding(days: 7 * weeks)))
   }
 
-  public func contains(_ day: SleepDay) -> Bool {
+  func contains(_ day: SleepDay) -> Bool {
     Week(containing: day) == self
   }
 
@@ -86,7 +86,7 @@ public struct WeekStats: Sendable {
     public let total: TimeInterval
     public let state: DayState
     /// The recommended range for the child's age on this day.
-    public let range: RecommendedRange
+    let range: RecommendedRange
 
     /// How a counted day compares with its range. The limits are in range. `nil` for a day that is not counted.
     public var judgement: Judgement? {
@@ -100,7 +100,7 @@ public struct WeekStats: Sendable {
     }
   }
 
-  public let week: Week
+  let week: Week
   /// Monday to Sunday.
   public let days: [Day]
 
@@ -117,7 +117,7 @@ public struct WeekStats: Sendable {
     }
   }
 
-  public var countedDays: [Day] { days.filter { $0.state == .counted } }
+  var countedDays: [Day] { days.filter { $0.state == .counted } }
 
   /// True when any day of the week has sleep, also so far.
   public var hasSleep: Bool { days.contains { $0.state != .empty } }
@@ -126,14 +126,14 @@ public struct WeekStats: Sendable {
   public var range: RecommendedRange { days[6].range }
 
   /// The mean total of the counted days, rounded to the nearest minute, half up. `nil` with no counted day.
-  public var average: TimeInterval? {
+  var average: TimeInterval? {
     let counted = countedDays
     guard !counted.isEmpty else { return nil }
     let mean = counted.reduce(0) { $0 + $1.total } / Double(counted.count)
     return (mean / 60 + 0.5).rounded(.down) * 60
   }
 
-  public var inRangeCount: Int { countedDays.filter { $0.judgement == .inRange }.count }
+  var inRangeCount: Int { countedDays.filter { $0.judgement == .inRange }.count }
 
   /// "12 h 09 m", or "–" with no counted day.
   public var averageText: String { average.map(SleepDuration.text) ?? "–" }

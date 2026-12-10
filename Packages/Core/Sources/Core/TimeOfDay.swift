@@ -1,11 +1,11 @@
 import Foundation
 
 /// A time on the clock, from 00:00 to 23:59:59.
-public struct TimeOfDay: Hashable, Sendable, CustomStringConvertible {
+struct TimeOfDay: Hashable, Sendable, CustomStringConvertible {
   /// Seconds after midnight, from 0 to less than 24 hours.
-  public let seconds: TimeInterval
+  let seconds: TimeInterval
 
-  public init(hour: Int, minute: Int, second: Double = 0) {
+  init(hour: Int, minute: Int, second: Double = 0) {
     self.init(seconds: TimeInterval(hour * 3600 + minute * 60) + second)
   }
 
@@ -23,12 +23,12 @@ public struct TimeOfDay: Hashable, Sendable, CustomStringConvertible {
   }
 
   /// The nearest 5 minutes, half up: 19:47:30 becomes 19:50, and 23:57:30 becomes 00:00.
-  public var roundedToFiveMinutes: TimeOfDay {
+  var roundedToFiveMinutes: TimeOfDay {
     TimeOfDay(seconds: (seconds / 300 + 0.5).rounded(.down) * 300)
   }
 
   /// "06:55". Seconds are dropped.
-  public var description: String {
+  var description: String {
     let minutes = Int(seconds / 60)
     return "\(twoDigits(minutes / 60)):\(twoDigits(minutes % 60))"
   }

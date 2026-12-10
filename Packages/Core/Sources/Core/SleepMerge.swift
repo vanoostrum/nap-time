@@ -6,11 +6,6 @@ public enum SleepMerge {
   public struct Merge: Hashable, Sendable {
     public let kept: Sleep
     public let deleted: [Sleep.ID]
-
-    public init(kept: Sleep, deleted: [Sleep.ID]) {
-      self.kept = kept
-      self.deleted = deleted
-    }
   }
 
   /// The merges for `sleeps`, which can be of several children.

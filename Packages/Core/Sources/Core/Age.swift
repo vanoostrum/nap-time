@@ -1,15 +1,15 @@
 /// A child's age on a date.
-public struct Age: Equatable, Sendable {
+struct Age: Equatable, Sendable {
   /// Whole days since birth.
-  public let days: Int
+  let days: Int
   /// Whole months since birth. A child reaches a month on the same day of the month,
   /// or on the last day of a shorter month.
-  public let months: Int
+  let months: Int
 
-  public var weeks: Int { days / 7 }
-  public var years: Int { months / 12 }
+  var weeks: Int { days / 7 }
+  var years: Int { months / 12 }
 
-  public init(of birthDate: CalendarDate, on today: CalendarDate) {
+  init(of birthDate: CalendarDate, on today: CalendarDate) {
     guard birthDate < today else {
       days = 0
       months = 0
@@ -24,13 +24,13 @@ public struct Age: Equatable, Sendable {
   }
 
   /// "Mila is 3 days old": days under 1 week, weeks under 1 month, months under 1 year, then years.
-  public func sentence(name: String) -> String {
+  func sentence(name: String) -> String {
     "\(name) is \(text) old"
   }
 
   /// "3 days", "1 week", "5 months", or "1 year": days under 1 week, weeks under 1 month,
   /// months under 1 year, then years.
-  public var text: String {
+  var text: String {
     let count: Int
     let unit: String
     if days < 7 {

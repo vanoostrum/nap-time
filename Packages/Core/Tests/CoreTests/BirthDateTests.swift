@@ -1,6 +1,7 @@
-import Core
 import Foundation
 import Testing
+
+@testable import Core
 
 @Suite struct BirthDateTests {
   @Test func refusesDatesThatDoNotExist() {
@@ -38,6 +39,20 @@ import Testing
     let instant = Date(timeIntervalSince1970: 1_781_998_200)
     #expect(CalendarDate(instant, in: amsterdam) == day(2026, 6, 21))
     #expect(CalendarDate(day(2025, 3, 12).date(in: amsterdam), in: amsterdam) == day(2025, 3, 12))
+  }
+
+  // MARK: Wall-clock time
+
+  /// 02:30 on 28 March 2027 is in the hour that the change to summer time skips: it moves to the end of the gap.
+  @Test func aTimeInTheSkippedHourMovesToTheEndOfTheGap() {
+    let afterNoon: TimeInterval = 14 * 3600 + 30 * 60
+    #expect(day(2027, 3, 27).instant(afterNoon: afterNoon, in: amsterdam) == date("2027-03-28T03:00:00+02:00"))
+  }
+
+  /// 02:30 on 31 October 2027 happens twice: the first one counts.
+  @Test func aTimeInTheRepeatedHourTakesTheFirstOne() {
+    let afterNoon: TimeInterval = 14 * 3600 + 30 * 60
+    #expect(day(2027, 10, 30).instant(afterNoon: afterNoon, in: amsterdam) == date("2027-10-31T02:30:00+02:00"))
   }
 
   // MARK: Age text

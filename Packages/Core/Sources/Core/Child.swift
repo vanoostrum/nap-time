@@ -21,7 +21,7 @@ public struct Child: Identifiable, Hashable, Sendable {
 
 /// The rule for a child's name.
 public enum ChildName {
-  public static let maxLength = 30
+  private static let maxLength = 30
 
   /// The trimmed name, or `nil` when it is empty or longer than `maxLength` characters.
   public static func validated(_ raw: String) -> String? {

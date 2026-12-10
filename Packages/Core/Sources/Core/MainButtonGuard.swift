@@ -2,7 +2,7 @@
 /// in the same place, so a fast second tap would end the sleep that the first tap just started.
 public struct MainButtonGuard: Sendable {
   /// The shortest time between two taps that both count.
-  public static let interval: Duration = .milliseconds(500)
+  static let interval: Duration = .milliseconds(500)
 
   private var lastAccepted: ContinuousClock.Instant?
 

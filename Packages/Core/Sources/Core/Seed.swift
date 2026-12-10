@@ -178,7 +178,7 @@ public enum Seed: String, CaseIterable, Sendable {
   }
 
   /// The index in `children` of the selected child: the first family child.
-  public var selectedIndex: Int? { children.firstIndex { !$0.onlyOnThisPhone } }
+  var selectedIndex: Int? { children.firstIndex { !$0.onlyOnThisPhone } }
 }
 
 /// A child of a seed. The data is made up.
@@ -190,7 +190,7 @@ public struct SeedChild: Equatable, Sendable {
   /// The child is not in the family: on a phone that joined a family, it stays in the private store.
   public let onlyOnThisPhone: Bool
 
-  public init(name: String, birthDate: CalendarDate, drawsPhoto: Bool, onlyOnThisPhone: Bool = false) {
+  init(name: String, birthDate: CalendarDate, drawsPhoto: Bool, onlyOnThisPhone: Bool = false) {
     self.name = name
     self.birthDate = birthDate
     self.drawsPhoto = drawsPhoto
@@ -206,11 +206,4 @@ public struct SeedSleep: Equatable, Sendable {
   /// `nil` for a running sleep.
   public let end: Date?
   public let kind: SleepKind
-
-  public init(childIndex: Int, start: Date, end: Date?, kind: SleepKind) {
-    self.childIndex = childIndex
-    self.start = start
-    self.end = end
-    self.kind = kind
-  }
 }

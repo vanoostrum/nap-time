@@ -3,7 +3,7 @@ import Foundation
 /// A notification that asks a parent to check one child's log: no sleep logged by the usual bedtime plus one hour,
 /// or a sleep that has run for 14 hours. Each phone plans its own nudges.
 public struct Nudge: Equatable, Sendable {
-  public enum Kind: String, Sendable {
+  enum Kind: String, Sendable {
     case bedtime
     case longSleep
   }
@@ -11,19 +11,10 @@ public struct Nudge: Equatable, Sendable {
   /// The id of the notification request, from `NudgeID`.
   public let id: String
   public let fireDate: Date
-  public let kind: Kind
+  let kind: Kind
   public let childID: UUID
   public let title: String
   public let body: String
-
-  public init(id: String, fireDate: Date, kind: Kind, childID: UUID, title: String, body: String) {
-    self.id = id
-    self.fireDate = fireDate
-    self.kind = kind
-    self.childID = childID
-    self.title = title
-    self.body = body
-  }
 }
 
 /// The ids of the app's notification requests.
@@ -34,12 +25,12 @@ public enum NudgeID {
   }
 
   /// The bedtime nudge of one child on one evening: "bedtime-", the child id, and the date of the evening's 18:00.
-  public static func bedtime(childID: UUID, evening: CalendarDate) -> String {
+  static func bedtime(childID: UUID, evening: CalendarDate) -> String {
     "bedtime-\(childID.uuidString)-\(evening.year)-\(twoDigits(evening.month))-\(twoDigits(evening.day))"
   }
 
   /// True for the id of a nudge, of either kind.
-  public static func isNudge(_ id: String) -> Bool {
+  fileprivate static func isNudge(_ id: String) -> Bool {
     id.hasPrefix("bedtime-") || id.hasPrefix("long-sleep-")
   }
 }
@@ -47,15 +38,15 @@ public enum NudgeID {
 /// The nudges that a phone plans for the children and their sleeps.
 public enum NudgeSchedule {
   /// A running sleep gets its long-sleep nudge after this much real time.
-  public static let longSleep: TimeInterval = 14 * 3600
+  static let longSleep: TimeInterval = 14 * 3600
   /// The evenings that the plan looks at: the evening that began the current sleep day, and the 6 after it.
-  public static let horizon = 7
+  private static let horizon = 7
   /// A child gets bedtime nudges for at most this many evenings.
-  public static let bedtimeEvenings = 5
+  private static let bedtimeEvenings = 5
   /// iOS keeps at most 64 pending notifications.
-  public static let limit = 64
+  private static let limit = 64
   /// An evening gets a bedtime nudge only with this many nights in its 7 sleep days before.
-  public static let nightsNeeded = 3
+  private static let nightsNeeded = 3
 
   /// At most `limit` nudges, sorted by fire date, then by id. Each fire date is after `now`.
   ///

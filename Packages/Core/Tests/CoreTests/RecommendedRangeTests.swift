@@ -1,5 +1,6 @@
-import Core
 import Testing
+
+@testable import Core
 
 @Suite struct RecommendedRangeTests {
   private let today = day(2026, 6, 21)

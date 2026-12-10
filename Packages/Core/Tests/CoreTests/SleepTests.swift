@@ -1,6 +1,7 @@
-import Core
 import Foundation
 import Testing
+
+@testable import Core
 
 @Suite struct SleepTests {
   private let utc = TimeZone(identifier: "UTC")!

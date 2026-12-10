@@ -4,9 +4,9 @@ import Foundation
 public struct UsualBedtime: Equatable, Sendable {
   /// The median start time, measured from 12:00, so 00:20 sorts after 23:50 and 17:45 sorts as early.
   /// `nil` with no nights.
-  public let bedtime: TimeOfDay?
+  let bedtime: TimeOfDay?
   /// The median end time of the ended nights, measured from 18:00. `nil` with no ended night.
-  public let wakeUp: TimeOfDay?
+  let wakeUp: TimeOfDay?
 
   /// `nights` are nights of one child. With an even count, the median is the mean of the middle two.
   public init(nights: [Sleep], in timeZone: TimeZone) {
@@ -27,7 +27,7 @@ public struct UsualBedtime: Equatable, Sendable {
 
   /// How much the bedtimes of `nights` move around: the average distance of each start time from their mean,
   /// measured from 12:00 like the usual bedtime. `nil` with fewer than 2 nights.
-  public static func spread(of nights: [Sleep], in timeZone: TimeZone) -> TimeInterval? {
+  static func spread(of nights: [Sleep], in timeZone: TimeZone) -> TimeInterval? {
     let offsets = offsets(nights.map(\.start), from: 12, in: timeZone)
     guard offsets.count >= 2 else { return nil }
     let mean = offsets.reduce(0, +) / Double(offsets.count)

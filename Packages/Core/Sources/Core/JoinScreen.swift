@@ -30,7 +30,7 @@ public enum JoinScreen: Hashable, Sendable {
 
 /// The texts of "You joined the family".
 public enum JoinedText {
-  public static let title = "You joined the family"
+  static let title = "You joined the family"
 
   /// "You now see and log Mila and Noah, together with your partner.", with the names in the order they were added.
   public static func text(names: [String]) -> String {

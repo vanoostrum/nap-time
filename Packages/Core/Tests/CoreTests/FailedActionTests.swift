@@ -1,5 +1,6 @@
-import Core
 import Testing
+
+@testable import Core
 
 @Suite struct FailedActionTests {
   private let longName = "Maximiliana Rosalind Pepperpot"
