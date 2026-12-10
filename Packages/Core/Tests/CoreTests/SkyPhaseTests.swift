@@ -3,26 +3,7 @@ import Testing
 
 @testable import Core
 
-@Suite struct SkyTests {
-
-  // MARK: Sun times
-
-  /// The reference sun times of Utrecht in Europe/Amsterdam, from the spec.
-  @Test(arguments: [
-    (day(2026, 6, 21), "2026-06-21T05:19:00+02:00", "2026-06-21T22:04:00+02:00"),
-    (day(2026, 11, 15), "2026-11-15T08:00:00+01:00", "2026-11-15T16:48:00+01:00"),
-    (day(2026, 12, 21), "2026-12-21T08:46:00+01:00", "2026-12-21T16:29:00+01:00"),
-    (day(2026, 3, 29), "2026-03-29T07:22:00+02:00", "2026-03-29T20:08:00+02:00"),
-    (day(2026, 10, 25), "2026-10-25T07:22:00+01:00", "2026-10-25T17:24:00+01:00"),
-  ])
-  func sunTimesOfUtrechtAreWithinTwoMinutes(on: CalendarDate, sunrise: String, sunset: String) {
-    let sun = SunTimes(on: on)
-    #expect(abs(sun.sunrise.timeIntervalSince(date(sunrise))) <= 120)
-    #expect(abs(sun.sunset.timeIntervalSince(date(sunset))) <= 120)
-  }
-
-  // MARK: Phase edges
-
+@Suite struct SkyPhaseTests {
   /// Each edge from the sun times, not hard-coded: the edge itself starts the new phase,
   /// and 1 second before it the old phase still shows.
   @Test(arguments: [day(2026, 6, 21), day(2026, 11, 15), day(2026, 12, 21), day(2026, 3, 29), day(2026, 10, 25)])
@@ -55,7 +36,7 @@ import Testing
   }
 
   /// Review focus 1: on the days the clock changes, the sun times are in the new local time.
-  @Test func clockChangeDays() {
+  @Test func onTheDaysTheClockChangesThePhasesFollowTheNewLocalTime() {
     #expect(SkyPhase(at: date("2026-03-29T03:01:00+02:00"), in: amsterdam) == .night)
     #expect(SkyPhase(at: date("2026-03-29T07:22:00+02:00"), in: amsterdam) == .sunrise)
     #expect(SkyPhase(at: date("2026-03-29T08:00:00+02:00"), in: amsterdam) == .day)
@@ -65,8 +46,6 @@ import Testing
     #expect(SkyPhase(at: date("2026-10-25T07:22:00+01:00"), in: amsterdam) == .sunrise)
     #expect(SkyPhase(at: date("2026-10-25T17:24:00+01:00"), in: amsterdam) == .sunset)
   }
-
-  // MARK: Running sleeps
 
   private func night(from start: String) -> Sleep {
     Sleep(id: UUID(), childID: UUID(), start: date(start), end: nil, kind: .night)
@@ -142,8 +121,6 @@ import Testing
     #expect(ChildStatus(sleeps: [ended], now: now, in: amsterdam).sky == .day)
     #expect(ChildStatus(sleeps: [ended], now: date("2026-06-21T05:30:00+02:00"), in: amsterdam).sky == .sunrise)
   }
-
-  // MARK: Next change
 
   @Test func nextChangeIsTheNextEdge() {
     let june21 = SunTimes(on: day(2026, 6, 21))

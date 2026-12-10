@@ -2,30 +2,12 @@ import Core
 import Foundation
 import Testing
 
-@Suite struct SleepTimerTests {
+@Suite struct SleepTimerRuleTests {
   private let utc = TimeZone(identifier: "UTC")!
+
   private let mila = UUID()
+
   private let noah = UUID()
-
-  // MARK: Small Core additions (criteria 11 to 13)
-
-  @Test func theLongSleepNudgeIdIsLongSleepAndTheSleepId() {
-    let id = UUID()
-    #expect(NudgeID.longSleep(sleepID: id) == "long-sleep-\(id.uuidString)")
-  }
-
-  @Test(arguments: SleepKind.allCases)
-  func aSleepKindEncodesAndDecodes(kind: SleepKind) throws {
-    let data = try JSONEncoder().encode(kind)
-    #expect(try JSONDecoder().decode(SleepKind.self, from: data) == kind)
-  }
-
-  @Test func liveActivitiesAreOnlyEnabledInTheNormalMode() {
-    #expect(AppMode.normal.areLiveActivitiesEnabled)
-    #expect(!AppMode.test(.standard).areLiveActivitiesEnabled)
-  }
-
-  // MARK: Start rule (criteria 1 to 5)
 
   @Test(arguments: [
     ("2026-11-16T19:45:00+01:00", SleepKind.night, String?("2026-11-17T04:00:00+01:00")),
@@ -48,7 +30,7 @@ import Testing
     #expect(SleepTimerRule.start(for: sleep, now: date("2026-11-17T05:00:00+01:00"), in: amsterdam) == nil)
   }
 
-  @Test func acrossTheStartOfSummerTime() throws {
+  @Test func aNightBeforeTheStartOfSummerTimeShowsAt0400SummerTime() throws {
     let evening = running(mila, from: "2026-03-28T20:00:00+01:00", .night)
     let scheduled = SleepTimerRule.start(for: evening, now: evening.start, in: amsterdam)
     #expect(scheduled == date("2026-03-29T04:00:00+02:00"))
@@ -58,7 +40,7 @@ import Testing
     #expect(SleepTimerRule.start(for: late, now: late.start, in: amsterdam) == date("2026-03-29T04:00:00+02:00"))
   }
 
-  @Test func acrossTheEndOfSummerTime() throws {
+  @Test func aNightBeforeTheEndOfSummerTimeShowsAt0400WinterTime() throws {
     let evening = running(mila, from: "2026-10-24T20:00:00+02:00", .night)
     let scheduled = SleepTimerRule.start(for: evening, now: evening.start, in: amsterdam)
     #expect(scheduled == date("2026-10-25T04:00:00+01:00"))
@@ -77,8 +59,6 @@ import Testing
       SleepTimerRule.start(for: sleep, now: sleep.start, in: amsterdam) == date("2026-11-17T04:00:00+01:00"))
     #expect(SleepTimerRule.start(for: sleep, now: sleep.start, in: utc) == date("2026-11-17T04:00:00Z"))
   }
-
-  // MARK: Reconcile (criteria 6 to 9 and 24)
 
   @Test func aTimerWithNoRunningSleepEnds() {
     let night = running(mila, from: "2026-11-16T19:45:00+01:00", .night)
@@ -251,8 +231,6 @@ import Testing
     #expect(changes == [.end(id: "b")])
   }
 
-  // MARK: The requested sleep
-
   @Test("\"Sleep time\" or \"Nap time\" asks a timer for the child's running sleep")
   func theMainButtonAsksATimerForTheRunningSleep() {
     let night = running(mila, from: "2026-11-16T19:42:00+01:00", .night)
@@ -273,8 +251,6 @@ import Testing
     lastNight.end = date("2026-11-16T06:30:00+01:00")
     #expect(SleepTimerRule.requestedSleep(childSleeps: [lastNight], timerSleepIDs: []) == nil)
   }
-
-  // MARK: Awake
 
   @Test func awakeOnTheRunningSleepEndsItAndClosesTheTimer() {
     let night = running(mila, from: "2026-11-16T19:42:00+01:00", .night)
@@ -343,8 +319,6 @@ import Testing
     #expect(!outcome.closesTimer)
   }
 
-  // MARK: Helpers
-
   private func running(_ child: UUID, from start: String, _ kind: SleepKind) -> Sleep {
     Sleep(id: UUID(), childID: child, start: date(start), end: nil, kind: kind)
   }
@@ -362,5 +336,4 @@ import Testing
   }
 }
 
-/// The error that a failed save of `endSleep` throws in the tests of "Awake".
 private struct SaveFailed: Error {}

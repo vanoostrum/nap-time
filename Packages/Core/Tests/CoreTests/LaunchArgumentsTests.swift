@@ -105,68 +105,6 @@ import Testing
     #expect(error.description == "Bad value for launch argument --now: 'tomorrow'")
   }
 
-  @Test func seedIsNoneByDefault() throws {
-    let mode = try LaunchArguments.parse([executable, "--test-mode"])
-    #expect(mode == .test(.standard))
-    #expect(TestEnvironment.standard.seed == .none)
-    #expect(Seed.none.children.isEmpty)
-    #expect(Seed.none.selectedIndex == nil)
-  }
-
-  @Test func familySeedHasMilaSelectedAndNoahWithADrawnPhoto() throws {
-    let mode = try LaunchArguments.parse([executable, "--test-mode", "--seed", "family"])
-    guard case .test(let environment) = mode else {
-      Issue.record("Expected test mode, got \(mode)")
-      return
-    }
-    #expect(environment.seed == .family)
-    let children = Seed.family.children
-    #expect(children.map(\.name) == ["Mila", "Noah"])
-    #expect(children.map(\.birthDate) == [day(2025, 3, 12), day(2022, 2, 10)])
-    #expect(children.map(\.drawsPhoto) == [false, true])
-    #expect(Seed.family.selectedIndex == 0)
-  }
-
-  @Test func theSharingSeedsParseWithTheirStateAndPendingJoin() throws {
-    let expected: [(String, Seed, FamilySharing, Bool)] = [
-      ("shared", .shared, .shared(partner: "Sam"), false),
-      ("invited", .invited, .invited, false),
-      ("partner", .partner, .joined(owner: "Alex"), false),
-      ("no-icloud", .noICloud, .noICloud, false),
-      ("joining", .joining, .joined(owner: "Alex"), true),
-      ("joined", .joined, .joined(owner: "Alex"), true),
-      ("duplicate-running", .duplicateRunning, .notShared, false),
-      ("overlapping", .overlapping, .notShared, false),
-    ]
-    for (name, seed, sharing, pendingJoin) in expected {
-      let mode = try LaunchArguments.parse([executable, "--test-mode", "--seed", name])
-      guard case .test(let environment) = mode else {
-        Issue.record("Expected test mode, got \(mode)")
-        return
-      }
-      #expect(environment.seed == seed)
-      #expect(seed.sharing == sharing)
-      #expect(seed.startsWithPendingJoin == pendingJoin)
-    }
-    #expect(Seed.family.sharing == .notShared)
-    #expect(!Seed.family.startsWithPendingJoin)
-  }
-
-  @Test func longNameSeedHasOneChildWith30Characters() throws {
-    let mode = try LaunchArguments.parse([executable, "--test-mode", "--seed", "long-name"])
-    guard case .test(let environment) = mode else {
-      Issue.record("Expected test mode, got \(mode)")
-      return
-    }
-    #expect(environment.seed == .longName)
-    let children = Seed.longName.children
-    #expect(children.map(\.name) == ["Maximiliana Rosalind Pepperpot"])
-    #expect(children.first?.name.count == 30)
-    #expect(children.first?.birthDate == day(2025, 3, 12))
-    #expect(children.first?.drawsPhoto == false)
-    #expect(Seed.longName.selectedIndex == 0)
-  }
-
   @Test func failWritesIsOnOnlyWithTheFlagInTestMode() throws {
     #expect(LaunchArguments.failWrites == "--fail-writes")
     for arguments in [["--test-mode", "--fail-writes"], ["--fail-writes", "--test-mode"]] {

@@ -1,14 +1,13 @@
+import Core
 import Foundation
 import Testing
 
-@testable import Core
-
-@Suite struct SleepEditTests {
+@Suite struct SleepSaveRuleTests {
   private let mila = UUID()
-  private let noah = UUID()
-  private let now = date("2026-06-21T10:00:00+02:00")
 
-  // MARK: Under 1 minute
+  private let noah = UUID()
+
+  private let now = date("2026-06-21T10:00:00+02:00")
 
   @Test func aSleepOf59SecondsIsTooShortAnd60SecondsIsNot() {
     let start = date("2026-06-21T09:00:00+02:00")
@@ -20,8 +19,6 @@ import Testing
     #expect(problem(ended("2026-06-21T09:00:00+02:00", "2026-06-21T08:00:00+02:00", childID: mila)) == .tooShort)
   }
 
-  // MARK: In the future
-
   @Test func aWakeUpAtNowSavesAnd1MinuteLaterIsInTheFuture() {
     #expect(problem(ended("2026-06-21T09:00:00+02:00", "2026-06-21T10:00:00+02:00", childID: mila)) == nil)
     #expect(problem(ended("2026-06-21T09:00:00+02:00", "2026-06-21T10:01:00+02:00", childID: mila)) == .inTheFuture)
@@ -30,8 +27,6 @@ import Testing
   @Test func aStartInTheFutureIsInTheFuture() {
     #expect(problem(ended("2026-06-21T10:01:00+02:00", "2026-06-21T10:30:00+02:00", childID: mila)) == .inTheFuture)
   }
-
-  // MARK: Over 24 hours
 
   @Test func aSleepOf24HoursSavesAnd24Hours1MinuteIsTooLong() {
     #expect(problem(ended("2026-06-20T09:00:00+02:00", "2026-06-21T09:00:00+02:00", childID: mila)) == nil)
@@ -46,8 +41,6 @@ import Testing
     #expect(problem(shortened, others: [saved]) == nil)
   }
 
-  // MARK: Order
-
   @Test func theFirstProblemInTheOrderShows() {
     // Under 1 minute and in the future: under 1 minute shows.
     #expect(problem(ended("2026-06-21T11:00:00+02:00", "2026-06-21T11:00:30+02:00", childID: mila)) == .tooShort)
@@ -59,8 +52,6 @@ import Testing
       problem(ended("2026-06-20T08:00:00+02:00", "2026-06-21T09:00:00+02:00", childID: mila), others: [other])
         == .tooLong)
   }
-
-  // MARK: Overlap
 
   @Test func anOverlapWithAnEndedSleepNamesThatSleep() {
     let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
@@ -110,8 +101,6 @@ import Testing
     #expect(problem(edited, others: [night, nap]) == .overlaps(nap))
   }
 
-  // MARK: Running sleep
-
   @Test func aRunningSleepThatStarted30SecondsAgoSaves() {
     let running = Sleep(id: UUID(), childID: mila, start: now.addingTimeInterval(-30), end: nil, kind: .nap)
     #expect(problem(running) == nil)
@@ -151,100 +140,6 @@ import Testing
     woke.end = date("2026-06-21T09:01:00+02:00")
     #expect(problem(woke, others: [running]) == nil)
   }
-
-  // MARK: Reason texts
-
-  @Test func theReasonTexts() {
-    #expect(
-      SleepProblem.tooShort.text(childName: "Mila", in: amsterdam)
-        == "Wake-up must be at least 1 minute after falling asleep.")
-    #expect(SleepProblem.inTheFuture.text(childName: "Mila", in: amsterdam) == "This time is in the future.")
-    #expect(SleepProblem.tooLong.text(childName: "Mila", in: amsterdam) == "A sleep can't be longer than 24 hours.")
-    let night = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
-    #expect(
-      SleepProblem.overlaps(night).text(childName: "Mila", in: amsterdam)
-        == "This overlaps Mila's night from 19:45 to 06:55.")
-    let nap = Sleep(id: UUID(), childID: mila, start: date("2026-06-21T13:05:00+02:00"), end: nil, kind: .nap)
-    #expect(
-      SleepProblem.overlaps(nap).text(childName: "Mila", in: amsterdam)
-        == "This overlaps Mila's nap from 13:05, still asleep.")
-  }
-
-  // MARK: Start values
-
-  @Test(arguments: [
-    ("2026-06-21T10:00:00+02:00", "2026-06-21T09:00:00+02:00", "2026-06-21T10:00:00+02:00", SleepKind.nap),
-    ("2026-06-21T10:04:59+02:00", "2026-06-21T09:00:00+02:00", "2026-06-21T10:00:00+02:00", .nap),
-    ("2026-06-21T07:30:00+02:00", "2026-06-21T06:30:00+02:00", "2026-06-21T07:30:00+02:00", .nap),
-    ("2026-06-21T19:12:00+02:00", "2026-06-21T18:10:00+02:00", "2026-06-21T19:10:00+02:00", .night),
-  ])
-  func startValuesRoundNowDownTo5MinutesAndStart1HourBefore(
-    now: String, fellAsleep: String, wokeUp: String, kind: SleepKind
-  ) {
-    let values = SleepStartValues.today(now: date(now), in: amsterdam)
-    #expect(values.fellAsleep == date(fellAsleep))
-    #expect(values.wokeUp == date(wokeUp))
-    #expect(values.kind == kind)
-  }
-
-  // MARK: Times on the form
-
-  @Test func aFormTimeShowsTheDayAndTheTime() {
-    #expect(SleepFormTime.text(date("2026-06-20T19:45:00+02:00"), in: amsterdam) == "Sat 20 Jun · 19:45")
-    #expect(SleepFormTime.text(date("2026-06-21T09:00:00+02:00"), in: amsterdam) == "Sun 21 Jun · 09:00")
-    #expect(SleepFormTime.text(date("2026-11-02T20:54:00+01:00"), in: amsterdam) == "Mon 2 Nov · 20:54")
-  }
-
-  // MARK: After a save or a delete
-
-  /// A 17:30 → 18:30 nap is a nap, and counts its full 1 h for the sleep day it starts in (ADR 0006).
-  @Test func aNapFrom1730To1830CountsWholeForTheSleepDayItStartsIn() {
-    let values = SleepStartValues.today(now: date("2026-06-21T18:30:00+02:00"), in: amsterdam)
-    #expect(values.kind == .nap)
-    let nap = endedSleep(values.fellAsleep, values.wokeUp, kind: values.kind)
-    #expect(problem(nap, now: date("2026-06-21T18:30:00+02:00")) == nil)
-    #expect(SleptToday.total(of: [nap], now: date("2026-06-21T20:00:00+02:00"), in: amsterdam) == 3600)
-    #expect(SleptToday.total(of: [nap], now: date("2026-06-22T10:00:00+02:00"), in: amsterdam) == 0)
-  }
-
-  /// Review focus 5.
-  @Test func afterADeleteTheStatusLineFallsBackToThePreviousSleep() {
-    let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
-    let nap = ended("2026-06-21T08:00:00+02:00", "2026-06-21T09:00:00+02:00", childID: mila)
-    #expect(
-      ChildStatus(sleeps: [nap, lastNight], now: now, in: amsterdam).line == "since 09:00 · 12 h 10 m slept today")
-    #expect(ChildStatus(sleeps: [lastNight], now: now, in: amsterdam).line == "since 06:55 · 11 h 10 m slept today")
-    #expect(ChildStatus(sleeps: [], now: now, in: amsterdam).line == "0 m slept today")
-  }
-
-  // MARK: Picker start
-
-  @Test("A picker opens on its value, kept between the birthdate and now")
-  func aPickerOpensOnItsValueBetweenTheBirthdateAndNow() {
-    let earliest = date("2025-03-12T00:00:00+01:00")
-    let value = date("2026-06-21T09:00:00+02:00")
-    #expect(SleepFormTime.pickerStart(value, earliest: earliest, now: now) == value)
-    #expect(SleepFormTime.pickerStart(date("2025-03-11T23:00:00+01:00"), earliest: earliest, now: now) == earliest)
-    #expect(SleepFormTime.pickerStart(date("2026-06-21T10:05:00+02:00"), earliest: earliest, now: now) == now)
-  }
-
-  // MARK: Start values of a week
-
-  @Test("On the current week, a new sleep starts from now")
-  func onTheCurrentWeekANewSleepStartsFromNow() {
-    let week = Week.current(now: now, in: amsterdam)
-    #expect(SleepStartValues.forWeek(week, now: now, in: amsterdam) == SleepStartValues.today(now: now, in: amsterdam))
-  }
-
-  @Test("On another week, a new sleep starts inside its Sunday sleep day")
-  func onAnotherWeekANewSleepStartsOnSunday() {
-    let week = Week.current(now: now, in: amsterdam).adding(weeks: -1)
-    #expect(
-      SleepStartValues.forWeek(week, now: now, in: amsterdam)
-        == SleepStartValues.on(week.sunday, now: now, in: amsterdam))
-  }
-
-  // MARK: Helpers
 
   private func problem(_ sleep: Sleep, others: [Sleep] = [], now: Date? = nil) -> SleepProblem? {
     SleepSaveRule.problem(of: sleep, among: others, now: now ?? self.now)

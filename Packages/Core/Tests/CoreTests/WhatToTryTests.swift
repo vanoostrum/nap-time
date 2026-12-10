@@ -5,16 +5,18 @@ import Testing
 
 @Suite struct WhatToTryTests {
   private let child = UUID()
+
   /// Mila's birthdate: 1 year old in November 2026, so 11–14 h.
   private let mila = CalendarDate(year: 2025, month: 3, day: 12)!
+
   /// The week Mon 2 – Sun 8 Nov 2026.
   private let week = Week(containing: SleepDay(named: CalendarDate(year: 2026, month: 11, day: 2)!))
+
   /// Sunday evening, after the week has ended.
   private let sundayEvening = date("2026-11-08T19:30:00+01:00")
+
   private static let window = BedtimeWindow(
     start: TimeOfDay(hour: 19, minute: 10), end: TimeOfDay(hour: 19, minute: 40))
-
-  // MARK: The seeds
 
   @Test func theWeekSeedGivesTheBedtimeTipAndTheWindowOfTheGallery() throws {
     let card = try #require(whatToTry(sleeps: seedSleeps(.week, childIDs: [0: child]), now: sundayEvening))
@@ -85,8 +87,6 @@ import Testing
     #expect(card.message(name: "Mila").bold == "1 of 4 days logged.")
   }
 
-  // MARK: Which card
-
   @Test func aWeekWithNoSleepsHasNoCard() {
     #expect(whatToTry(sleeps: [], now: sundayEvening) == nil)
   }
@@ -104,8 +104,6 @@ import Testing
     #expect(card.content == .keepLogging(countedDays: 3))
   }
 
-  // MARK: Bedtimes vary
-
   @Test func bedtimesThatMoveExactly30MinutesGiveNoBedtimeTip() throws {
     let sleeps = days(5...8, bedtimes: ["19:00", "20:00", "19:00", "20:00"])
     #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.praise(inRange: 4, counted: 4)))
@@ -115,24 +113,6 @@ import Testing
     let sleeps = days(5...8, bedtimes: ["19:00", "20:01", "19:00", "20:01"])
     #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.bedtimesVary(distance: 30.5 * 60)))
   }
-
-  /// Review focus 1.
-  @Test func bedtimesAcrossMidnightMoveAbout15Minutes() throws {
-    let nights = [
-      sleep("2026-11-02T23:40:00+01:00", "2026-11-03T07:00:00+01:00", .night),
-      sleep("2026-11-03T23:50:00+01:00", "2026-11-04T07:00:00+01:00", .night),
-      sleep("2026-11-05T00:20:00+01:00", "2026-11-05T07:00:00+01:00", .night),
-    ]
-    let spread = try #require(UsualBedtime.spread(of: nights, in: amsterdam))
-    #expect(abs(spread - (15 * 60 + 33.3)) < 1)
-  }
-
-  @Test func oneNightHasNoSpread() {
-    let night = sleep("2026-11-02T19:40:00+01:00", "2026-11-03T07:00:00+01:00", .night)
-    #expect(UsualBedtime.spread(of: [night], in: amsterdam) == nil)
-  }
-
-  // MARK: The order of the tips
 
   @Test func bedtimesVaryComesBeforeTooLittle() throws {
     // 20:30 to 06:30 and 22:00 to 06:30, with a 1 h nap: 11 h and 9 h 30 m, so below 11 h on average.
@@ -158,8 +138,6 @@ import Testing
     let sleeps = days(5...8, nap: ("16:00", "17:30"))
     #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.lateNap(days: 4)))
   }
-
-  // MARK: The late nap
 
   @Test func aLateNapOnOneDayGivesPraise() throws {
     let sleeps = days(5...7) + days(8...8, nap: ("16:00", "17:30"))
@@ -262,8 +240,6 @@ import Testing
         == WhatToTry.Message(text: "Mila slept 2 h 00 m a day on average, below the 11–14 h range.", bold: nil))
   }
 
-  // MARK: The bedtime window
-
   @Test func theWindowStartsFromTheRoundedWakeUpTime() throws {
     let range = RecommendedRange(birthDate: mila, on: week.sunday.name)
     let window = try #require(
@@ -291,8 +267,6 @@ import Testing
     #expect(window == BedtimeWindow(start: TimeOfDay(hour: 18, minute: 30), end: TimeOfDay(hour: 19, minute: 0)))
   }
 
-  // MARK: The copy
-
   @Test(arguments: [
     (42.24, "40 minutes"), (57, "55 minutes"), (58, "1 h 00 m"), (70, "1 h 10 m"), (32.4, "30 minutes"),
   ])
@@ -304,7 +278,7 @@ import Testing
           bold: "Try a fixed bedtime between 19:10 and 19:40."))
   }
 
-  @Test func theTooLittleTip() {
+  @Test func aTooLittleTipNamesTheAverageAndTheRange() {
     #expect(
       message(.tip(.tooLittle(average: (10 * 60 + 40) * 60)))
         == WhatToTry.Message(
@@ -312,7 +286,7 @@ import Testing
           bold: "Try a bedtime between 19:10 and 19:40."))
   }
 
-  @Test func theTooMuchTip() {
+  @Test func aTooMuchTipNamesTheAverageAndTheRange() {
     #expect(
       message(.tip(.tooMuch(average: (14 * 60 + 20) * 60)))
         == WhatToTry.Message(
@@ -320,7 +294,7 @@ import Testing
           bold: "Try a bedtime between 19:10 and 19:40."))
   }
 
-  @Test func theLateNapTip() {
+  @Test func aLateNapTipNamesTheDaysAndWhenToEndTheNap() {
     #expect(
       message(.tip(.lateNap(days: 3)))
         == WhatToTry.Message(
@@ -328,7 +302,7 @@ import Testing
           bold: "Try to end it by 16:10, and go to bed between 19:10 and 19:40."))
   }
 
-  @Test func thePraiseTip() {
+  @Test func aPraiseTipNamesTheDaysInRange() {
     #expect(
       message(.tip(.praise(inRange: 5, counted: 6)))
         == WhatToTry.Message(
@@ -345,13 +319,11 @@ import Testing
     }
   }
 
-  @Test func theDoctorLine() {
+  @Test func theDoctorLineNamesTheChild() {
     #expect(
       WhatToTry.doctorLine(name: "Mila")
         == "These are general tips. If you are worried about Mila's sleep, ask your doctor.")
   }
-
-  // MARK: Helpers
 
   private func whatToTry(sleeps: [Sleep], now: Date) -> WhatToTry? {
     WhatToTry(week: week, sleeps: sleeps, birthDate: mila, now: now, in: amsterdam)

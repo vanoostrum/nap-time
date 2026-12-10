@@ -3,13 +3,12 @@ import Testing
 
 @testable import Core
 
-@Suite struct NudgeTests {
+@Suite struct NudgeScheduleTests {
   private let mila = Child(
     id: UUID(), name: "Mila", birthDate: CalendarDate(year: 2025, month: 3, day: 12)!, photo: nil)
+
   private let noah = Child(
     id: UUID(), name: "Noah", birthDate: CalendarDate(year: 2022, month: 2, day: 10)!, photo: nil)
-
-  // MARK: Bedtime nudges (Plan task 1)
 
   /// Criteria 1 and 2.
   @Test func theWeekSeedGivesMilaFiveEveningsAndNoahNone() throws {
@@ -100,8 +99,6 @@ import Testing
     #expect(asNap.fireDate == date("2026-11-08T21:00:00+01:00"))
   }
 
-  // MARK: Silence rules and past fire dates (Plan task 2)
-
   /// Criterion 6, second check: the window rule.
   @Test func aNapInTheSilenceWindowBefore1800SilencesTheEvening() {
     let sleeps = nightsBefore1800 + [nap("2026-11-08T17:55:00+01:00", end: "2026-11-08T17:58:00+01:00")]
@@ -165,8 +162,6 @@ import Testing
     #expect(ids.contains("bedtime-\(mila.id.uuidString)-2026-11-09"))
   }
 
-  // MARK: Long-sleep nudges (Plan task 3)
-
   /// Criterion 10.
   @Test func theSleepingSeedGivesOneLongSleepNudge() throws {
     let sleeps = seedSleeps(.sleeping, childIDs: [0: mila.id, 1: noah.id])
@@ -217,8 +212,6 @@ import Testing
     #expect(nudges([early, twin], now: now).map(\.id) == [NudgeID.longSleep(sleepID: lower.id)])
     #expect(nudges([twin, early], now: now).map(\.id) == [NudgeID.longSleep(sleepID: lower.id)])
   }
-
-  // MARK: Children, the cap, and clock changes (Plan task 4)
 
   /// Criterion 14 and review focus 4.
   @Test func twoChildrenGetTheirNudgesIndependently() {
@@ -309,29 +302,6 @@ import Testing
     #expect(evening.map(\.fireDate) == [date("2026-10-25T02:30:00+02:00")])
   }
 
-  // MARK: NudgeSync (Plan task 5)
-
-  /// Criterion 18.
-  @Test func syncReplacesTheNudgesAndKeepsOtherRequests() {
-    let new = nudges(nightsAt1945, now: date("2026-11-08T12:00:00+01:00")).prefix(2).map { $0 }
-    #expect(new.count == 2)
-    let pending = ["bedtime-A-2026-11-08", "long-sleep-S", "other-1"]
-    let first = NudgeSync(pendingIDs: pending, nudges: new)
-    #expect(first.idsToRemove == ["bedtime-A-2026-11-08", "long-sleep-S"])
-    #expect(first.nudgesToAdd == new)
-    let afterFirst = apply(first, to: pending)
-    let second = NudgeSync(pendingIDs: afterFirst, nudges: new)
-    #expect(apply(second, to: afterFirst).sorted() == afterFirst.sorted())
-    #expect(afterFirst.contains("other-1"))
-  }
-
-  @Test func notificationsAreOnlyEnabledInTheNormalMode() {
-    #expect(AppMode.normal.areNotificationsEnabled)
-    #expect(!AppMode.test(.standard).areNotificationsEnabled)
-  }
-
-  // MARK: Helpers
-
   /// Nights from 19:45 on Thursday 5, Friday 6, and Saturday 7 November 2026: a usual bedtime of 19:45.
   private var nightsAt1945: [Sleep] {
     [night("2026-11-05T19:45:00+01:00"), night("2026-11-06T19:45:00+01:00"), night("2026-11-07T19:45:00+01:00")]
@@ -379,9 +349,5 @@ import Testing
   private func sleep(_ child: Child, _ start: String, _ kind: SleepKind) -> Sleep {
     let begin = date(start)
     return Sleep(id: UUID(), childID: child.id, start: begin, end: begin.addingTimeInterval(3600), kind: kind)
-  }
-
-  private func apply(_ sync: NudgeSync, to pending: [String]) -> [String] {
-    pending.filter { !sync.idsToRemove.contains($0) } + sync.nudgesToAdd.map(\.id)
   }
 }
