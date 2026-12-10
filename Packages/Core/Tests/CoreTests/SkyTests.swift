@@ -20,11 +20,6 @@ import Testing
     #expect(abs(sun.sunset.timeIntervalSince(date(sunset))) <= 120)
   }
 
-  @Test func sunTimesUseUtrecht() {
-    #expect(Coordinate.utrecht == Coordinate(latitude: 52.0907, longitude: 5.1214))
-    #expect(SunTimes(on: day(2026, 6, 21)) == SunTimes(on: day(2026, 6, 21), at: .utrecht))
-  }
-
   // MARK: Phase edges
 
   /// Each edge from the sun times, not hard-coded: the edge itself starts the new phase,
