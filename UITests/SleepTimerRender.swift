@@ -7,7 +7,7 @@ import XCTest
 /// Dynamic Island (ADR 0003). The views get a plain "Awake" button: `EndSleepIntent` is not in this target.
 enum SleepTimerRender {
   /// The width of the card on the gallery pages: the 393-point screen less 14 points on each side.
-  static let cardWidth: CGFloat = 365
+  private static let cardWidth: CGFloat = 365
 
   /// The face of the seed's running sleep, for its child, paused at `pauseTime`, in Amsterdam as in test mode.
   static func face(seed: Seed, pauseTime: String) throws -> SleepTimerFace {

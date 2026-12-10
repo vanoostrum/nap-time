@@ -16,8 +16,8 @@ struct AppDriver {
     return driver
   }
 
-  /// The sky behind the home screen. Its value is "day", "sunset", "night", or "sunrise".
-  var sky: XCUIElement { app.descendants(matching: .any)["sky"] }
+  /// The sky behind the home screen. Its value is the raw value of a `SkyPhase`.
+  private var sky: XCUIElement { app.descendants(matching: .any)["sky"] }
 
   /// Waits until the sky has this value, and fails the test when it does not.
   func waitForSky(_ value: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -281,7 +281,7 @@ struct AppDriver {
 extension XCUIElement {
   /// True when the element shows within the timeout. Checks at once first: `waitForExistence`
   /// checks only after one second, even when the element is already there, and the UI tests wait often.
-  func appears(within timeout: TimeInterval) -> Bool {
+  fileprivate func appears(within timeout: TimeInterval) -> Bool {
     exists || waitForExistence(timeout: timeout)
   }
 
