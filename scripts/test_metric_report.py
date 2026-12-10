@@ -81,9 +81,8 @@ LIB_TESTS = textwrap.dedent(
 
 
 def tools_found():
-    swiftlint = pathlib.Path.home() / ".local/share/swiftlint" / metric_report.version_file(".swiftlint-version")
     path = metric_report.tool_env()["PATH"]
-    return (swiftlint / "swiftlint").is_file() and shutil.which("swift", path=path) is not None
+    return metric_report.swiftlint_path().is_file() and shutil.which("swift", path=path) is not None
 
 
 # In CI the tools must be there, so a missing tool fails the case instead of skipping it.

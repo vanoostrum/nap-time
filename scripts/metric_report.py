@@ -66,12 +66,23 @@ def version_file(name):
     return path.read_text().strip() if path.is_file() else ""
 
 
+def swift_bin():
+    """Return the bin folder of the Swift of .swift-version that cloud-setup.sh installed, or None."""
+    check = subprocess.run(["bash", str(CHECKOUT / "scripts/cloud-setup.sh"), "--check"], capture_output=True, text=True)
+    return check.stdout.strip() if check.returncode == 0 else None
+
+
+def swiftlint_path():
+    """Return the path of the SwiftLint binary of .swiftlint-version that install-swiftlint.sh installs."""
+    return Path.home() / ".local/share/swiftlint" / version_file(".swiftlint-version") / "swiftlint"
+
+
 def tool_env():
     """Return the environment for the tools: the Swift of .swift-version first on PATH, on Linux."""
     env = dict(os.environ)
-    swift_bin = Path.home() / ".local/share/swift" / version_file(".swift-version") / "usr/bin"
-    if platform.system() == "Linux" and swift_bin.is_dir():
-        env["PATH"] = f"{swift_bin}{os.pathsep}{env.get('PATH', '')}"
+    found = swift_bin() if platform.system() == "Linux" else None
+    if found:
+        env["PATH"] = f"{found}{os.pathsep}{env.get('PATH', '')}"
     return env
 
 
@@ -87,7 +98,7 @@ def first_line(cmd, env):
 
 def find_tools():
     env = tool_env()
-    installed = Path.home() / ".local/share/swiftlint" / version_file(".swiftlint-version") / "swiftlint"
+    installed = swiftlint_path()
     swiftlint = str(installed) if installed.is_file() else shutil.which("swiftlint", path=env["PATH"])
     swiftlint_version = first_line([swiftlint, "version"], env) if swiftlint else None
     swift = first_line(["swift", "--version"], env)

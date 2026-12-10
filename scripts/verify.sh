@@ -16,14 +16,13 @@ run() {
 }
 
 version="$(tr -d '[:space:]' < .swift-version)"
-install_dir="$HOME/.local/share/swift/$version"
 
 # Swift is at the right version when it prints "Swift version <v>", with no more digits or dots
-# after <v>, and cloud-setup.sh has written its done marker for <v>.
+# after <v>, and `cloud-setup.sh --check` finds <v> installed.
 swift_is_right() {
   local out
   out="$(swift --version 2>&1)" || return 1
-  [ -f "$install_dir/.done" ] \
+  bash scripts/cloud-setup.sh --check > /dev/null \
     && grep -Eq "Swift version ${version//./\\.}([^0-9.]|$)" <<< "$out"
 }
 
@@ -38,7 +37,7 @@ check_swift() {
 if [ "$(uname -s)" = "Linux" ]; then
   if ! swift_is_right; then
     run "Install Swift" bash scripts/cloud-setup.sh
-    export PATH="$install_dir/usr/bin:$PATH"
+    export PATH="$(bash scripts/cloud-setup.sh --check):$PATH"
   fi
   run "Swift version" check_swift
 else
