@@ -5,8 +5,6 @@ import Testing
 
 @Suite struct SleepDayTests {
   private let utc = TimeZone(identifier: "UTC")!
-  private let tuesday = SleepDay(named: day(2026, 11, 3))
-
   @Test func aSleepDayIsNamedAfterTheDateItEndsOn() {
     #expect(SleepDay(containing: date("2026-06-21T17:59:59+02:00"), in: amsterdam).name == day(2026, 6, 21))
     #expect(SleepDay(containing: date("2026-06-21T18:00:00+02:00"), in: amsterdam).name == day(2026, 6, 22))
@@ -32,7 +30,7 @@ import Testing
 
   @Test("Each sleep day of a week has the short name of its weekday, Monday first")
   func eachSleepDayHasAShortDayName() {
-    let week = Week(containing: tuesday)
+    let week = Week(containing: tuesday3November)
     #expect(week.days.map(\.shortDayName) == ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
   }
 }

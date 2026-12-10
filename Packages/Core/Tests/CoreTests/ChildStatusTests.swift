@@ -10,7 +10,7 @@ import Testing
   /// At 21:56 on 21 June the sunset phase runs, and a running night follows the sun.
   @Test func aRunningNightShowsItsWholeDurationAndTheSkyOfTheSun() {
     let status = ChildStatus(
-      sleeps: [sleep("2026-06-21T19:42:00+02:00", nil, kind: .night), lastNight],
+      sleeps: [runningSleep("2026-06-21T19:42:00+02:00", .night, childID: child), lastNight],
       now: date("2026-06-21T21:56:00+02:00"), in: amsterdam)
     #expect(status.isSleeping)
     #expect(status.sky == .sunset)
@@ -20,7 +20,7 @@ import Testing
 
   @Test func aRunningNapShowsTheDaySky() {
     let status = ChildStatus(
-      sleeps: [sleep("2026-06-21T13:05:00+02:00", nil, kind: .nap), lastNight],
+      sleeps: [runningSleep("2026-06-21T13:05:00+02:00", .nap, childID: child), lastNight],
       now: date("2026-06-21T13:50:00+02:00"), in: amsterdam)
     #expect(status.sky == .day)
     #expect(status.line == "45 m · since 13:05")
@@ -28,7 +28,7 @@ import Testing
 
   @Test func aRunningSleepOverTheCutShowsItsWholeDuration() {
     let status = ChildStatus(
-      sleeps: [sleep("2026-06-21T17:00:00+02:00", nil, kind: .nap)], now: date("2026-06-21T18:30:00+02:00"),
+      sleeps: [runningSleep("2026-06-21T17:00:00+02:00", .nap, childID: child)], now: date("2026-06-21T18:30:00+02:00"),
       in: amsterdam)
     #expect(status.line == "1 h 30 m · since 17:00")
   }
@@ -50,10 +50,8 @@ import Testing
     #expect(status.sky == .day)
   }
 
-  private var lastNight: Sleep { sleep("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", kind: .night) }
-
-  private func sleep(_ start: String, _ end: String?, kind: SleepKind = .nap) -> Sleep {
-    Sleep(id: UUID(), childID: child, start: date(start), end: end.map(date), kind: kind)
+  private var lastNight: Sleep {
+    ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: child)
   }
 
   /// Review focus 5.

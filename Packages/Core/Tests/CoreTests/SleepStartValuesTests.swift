@@ -38,15 +38,13 @@ import Testing
   ])
   func onAPastDayTheWholeSleepLiesInsideThatDay(clock: String, fellAsleep: String, wokeUp: String, kind: SleepKind) {
     let now = date("2026-11-08T\(clock):00+01:00")
-    let values = DaySheet.startValues(on: tuesday, now: now, in: amsterdam)
-    #expect(values == SleepStartValues.on(tuesday, now: now, in: amsterdam))
+    let values = DaySheet.startValues(on: tuesday3November, now: now, in: amsterdam)
+    #expect(values == SleepStartValues.on(tuesday3November, now: now, in: amsterdam))
     #expect(values.fellAsleep == date(fellAsleep))
     #expect(values.wokeUp == date(wokeUp))
     #expect(values.kind == kind)
-    #expect(tuesday.sleeps(startingIn: [sleep(values)], in: amsterdam).count == 1)
+    #expect(tuesday3November.sleeps(startingIn: [sleep(values)], in: amsterdam).count == 1)
   }
-
-  private var tuesday: SleepDay { SleepDay(named: day(2026, 11, 3)) }
 
   private func sleep(_ values: SleepStartValues) -> Sleep {
     Sleep(id: UUID(), childID: child, start: values.fellAsleep, end: values.wokeUp, kind: values.kind)

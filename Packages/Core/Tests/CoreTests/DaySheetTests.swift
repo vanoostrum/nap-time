@@ -17,7 +17,7 @@ import Testing
     let nap = ended("2026-11-03T13:30:00+01:00", "2026-11-03T14:24:00+01:00", childID: child)
     let other = ended("2026-11-04T13:00:00+01:00", "2026-11-04T14:00:00+01:00", childID: child)
     let sheet = DaySheet(
-      sleepDay: tuesday, sleeps: [other, nap, night], birthDate: mila, now: date(sundayEvening), in: amsterdam)
+      sleepDay: tuesday3November, sleeps: [other, nap, night], birthDate: mila, now: date(sundayEvening), in: amsterdam)
     #expect(sheet.title == "Tuesday 3 Nov")
     #expect(sheet.summary == "10 h 12 m slept in total")
     #expect(sheet.pill == .judgement(.tooLittle))
@@ -48,12 +48,12 @@ import Testing
   @Test func aNapFrom1730To1830ShowsWholeOnlyOnTheSheetOfTheDayItStartsIn() {
     let nap = ended("2026-11-03T17:30:00+01:00", "2026-11-03T18:30:00+01:00", childID: child)
     let now = date(sundayEvening)
-    let earlier = DaySheet(sleepDay: tuesday, sleeps: [nap], birthDate: mila, now: now, in: amsterdam)
+    let earlier = DaySheet(sleepDay: tuesday3November, sleeps: [nap], birthDate: mila, now: now, in: amsterdam)
     #expect(earlier.items.map(\.startTime) == ["17:30"])
     #expect(earlier.items.map(\.endTime) == ["18:30"])
     #expect(earlier.items.map(\.duration) == ["1 h 00 m"])
     #expect(earlier.summary == "1 h 00 m slept in total")
-    let later = DaySheet(sleepDay: wednesday, sleeps: [nap], birthDate: mila, now: now, in: amsterdam)
+    let later = DaySheet(sleepDay: wednesday4November, sleeps: [nap], birthDate: mila, now: now, in: amsterdam)
     #expect(later.items.isEmpty)
     #expect(later.summary == "No sleeps logged")
     #expect(later.pill == nil)
@@ -64,9 +64,9 @@ import Testing
     let night = ended("2026-11-03T17:45:00+01:00", "2026-11-04T06:15:00+01:00", .night, childID: child)
     let nap = ended("2026-11-04T13:00:00+01:00", "2026-11-04T14:00:00+01:00", childID: child)
     let now = date(sundayEvening)
-    #expect(tuesday.sleeps(startingIn: [nap, night], in: amsterdam) == [night])
-    #expect(wednesday.sleeps(startingIn: [nap, night], in: amsterdam) == [nap])
-    let later = DaySheet(sleepDay: wednesday, sleeps: [nap, night], birthDate: mila, now: now, in: amsterdam)
+    #expect(tuesday3November.sleeps(startingIn: [nap, night], in: amsterdam) == [night])
+    #expect(wednesday4November.sleeps(startingIn: [nap, night], in: amsterdam) == [nap])
+    let later = DaySheet(sleepDay: wednesday4November, sleeps: [nap, night], birthDate: mila, now: now, in: amsterdam)
     #expect(later.items.map(\.sleep) == [nap])
     #expect(later.summary == "1 h 00 m slept in total")
   }
@@ -75,9 +75,9 @@ import Testing
   @Test func aSleepThatEndsAtExactly1800ShowsOnlyOnTheEarlierDay() {
     let nap = ended("2026-11-03T17:00:00+01:00", "2026-11-03T18:00:00+01:00", childID: child)
     let now = date(sundayEvening)
-    #expect(tuesday.sleeps(startingIn: [nap], in: amsterdam) == [nap])
-    #expect(wednesday.sleeps(startingIn: [nap], in: amsterdam).isEmpty)
-    let later = DaySheet(sleepDay: wednesday, sleeps: [nap], birthDate: mila, now: now, in: amsterdam)
+    #expect(tuesday3November.sleeps(startingIn: [nap], in: amsterdam) == [nap])
+    #expect(wednesday4November.sleeps(startingIn: [nap], in: amsterdam).isEmpty)
+    let later = DaySheet(sleepDay: wednesday4November, sleeps: [nap], birthDate: mila, now: now, in: amsterdam)
     #expect(later.summary == "No sleeps logged")
     #expect(later.pill == nil)
   }
@@ -86,8 +86,8 @@ import Testing
   @Test func aSleepThatStartsAtExactly1800ShowsOnlyOnTheLaterDay() {
     let night = ended("2026-11-03T18:00:00+01:00", "2026-11-04T06:00:00+01:00", .night, childID: child)
     let week = stats(of: [night], now: date(sundayEvening))
-    #expect(tuesday.sleeps(startingIn: [night], in: amsterdam).isEmpty)
-    #expect(wednesday.sleeps(startingIn: [night], in: amsterdam) == [night])
+    #expect(tuesday3November.sleeps(startingIn: [night], in: amsterdam).isEmpty)
+    #expect(wednesday4November.sleeps(startingIn: [night], in: amsterdam) == [night])
     #expect(week.days[1].state == .empty)
     #expect(week.days[2].total == 12 * 3600)
   }
@@ -185,8 +185,8 @@ import Testing
     nap.end = date("2026-11-04T14:24:00+01:00")
     let after = [night, nap, wednesdayNight]
 
-    #expect(tuesday.sleeps(startingIn: after, in: amsterdam).map(\.id) == [night.id])
-    #expect(wednesday.sleeps(startingIn: after, in: amsterdam).map(\.id) == [wednesdayNight.id, nap.id])
+    #expect(tuesday3November.sleeps(startingIn: after, in: amsterdam).map(\.id) == [night.id])
+    #expect(wednesday4November.sleeps(startingIn: after, in: amsterdam).map(\.id) == [wednesdayNight.id, nap.id])
 
     let statsBefore = stats(of: before, now: now)
     let statsAfter = stats(of: after, now: now)
@@ -205,11 +205,7 @@ import Testing
     #expect(sheet.summary == "13 h 00 m slept in total")
   }
 
-  private var tuesday: SleepDay { SleepDay(named: day(2026, 11, 3)) }
-
-  private var wednesday: SleepDay { SleepDay(named: day(2026, 11, 4)) }
-
   private func stats(of sleeps: [Sleep], now: Date) -> WeekStats {
-    WeekStats(week: Week(containing: tuesday), sleeps: sleeps, birthDate: mila, now: now, in: amsterdam)
+    WeekStats(week: Week(containing: tuesday3November), sleeps: sleeps, birthDate: mila, now: now, in: amsterdam)
   }
 }

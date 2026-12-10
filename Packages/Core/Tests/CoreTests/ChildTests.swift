@@ -4,10 +4,7 @@ import Testing
 
 @Suite struct ChildTests {
   @Test func initialIsTheFirstLetterInUpperCase() {
-    #expect(child("mila").initial == "M")
+    #expect(Child(id: UUID(), name: "mila", birthDate: day(2025, 3, 12), photo: nil).initial == "M")
   }
 
-  private func child(_ name: String) -> Child {
-    Child(id: UUID(), name: name, birthDate: day(2025, 3, 12), photo: nil)
-  }
 }

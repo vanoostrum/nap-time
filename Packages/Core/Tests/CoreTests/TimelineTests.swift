@@ -15,7 +15,8 @@ import Testing
   @Test func aSleepInsideOneDayIsOneSegmentAtItsClockTime() {
     let night = ended("2026-11-02T20:54:00+01:00", "2026-11-03T06:12:00+01:00", .night, childID: child)
     let nap = ended("2026-11-03T13:30:00+01:00", "2026-11-03T14:24:00+01:00", childID: child)
-    let segments = Timeline.segments(on: tuesday, sleeps: [nap, night], now: date(sundayEvening), in: amsterdam)
+    let segments = Timeline.segments(
+      on: tuesday3November, sleeps: [nap, night], now: date(sundayEvening), in: amsterdam)
     #expect(segments.count == 2)
     #expect(segments[0].kind == .night)
     #expect(isClose(segments[0].from, 2.9))
@@ -29,8 +30,8 @@ import Testing
   @Test func aSleepAcross1800IsCutIntoAPartOnEachDay() {
     let nap = ended("2026-11-03T17:30:00+01:00", "2026-11-03T18:30:00+01:00", childID: child)
     let now = date(sundayEvening)
-    let onTuesday = Timeline.segments(on: tuesday, sleeps: [nap], now: now, in: amsterdam)
-    let onWednesday = Timeline.segments(on: wednesday, sleeps: [nap], now: now, in: amsterdam)
+    let onTuesday = Timeline.segments(on: tuesday3November, sleeps: [nap], now: now, in: amsterdam)
+    let onWednesday = Timeline.segments(on: wednesday4November, sleeps: [nap], now: now, in: amsterdam)
     #expect(onTuesday.count == 1)
     #expect(isClose(onTuesday[0].from, 23.5))
     #expect(isClose(onTuesday[0].length, 0.5))
@@ -63,7 +64,7 @@ import Testing
   }
 
   @Test func aPastWeekHasSevenRows() {
-    let week = Week(containing: tuesday)
+    let week = Week(containing: tuesday3November)
     let rows = Timeline.rows(of: week, sleeps: [], now: date(sundayEvening), in: amsterdam)
     #expect(rows.map(\.sleepDay) == week.days)
     #expect(rows[0].accessibilityLabel == "Monday 2 Nov details")
@@ -75,10 +76,6 @@ import Testing
     let rows = Timeline.rows(of: Week.current(now: now, in: amsterdam), sleeps: [], now: now, in: amsterdam)
     #expect(rows.map(\.sleepDay.name) == [day(2026, 11, 9), day(2026, 11, 10), day(2026, 11, 11)])
   }
-
-  private var tuesday: SleepDay { SleepDay(named: day(2026, 11, 3)) }
-
-  private var wednesday: SleepDay { SleepDay(named: day(2026, 11, 4)) }
 
   private func isClose(_ value: Double, _ expected: Double) -> Bool {
     abs(value - expected) < 0.001

@@ -1,5 +1,5 @@
-import Core
 import Foundation
+@testable import Core
 
 /// The time zone of the tests: the app's time zone in the Netherlands.
 let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
@@ -29,3 +29,14 @@ func seedSleeps(_ seed: Seed, childIDs: [Int: UUID]) -> [Sleep] {
     }
   }
 }
+
+/// A sleep of the child that has not ended.
+func runningSleep(_ start: String, _ kind: SleepKind = .nap, childID: UUID) -> Sleep {
+  Sleep(id: UUID(), childID: childID, start: date(start), end: nil, kind: kind)
+}
+
+/// The sleep day of Tuesday 3 November 2026, in the week of the `week` seed.
+let tuesday3November = SleepDay(named: day(2026, 11, 3))
+
+/// The sleep day of Wednesday 4 November 2026, in the week of the `week` seed.
+let wednesday4November = SleepDay(named: day(2026, 11, 4))
