@@ -22,7 +22,7 @@ enum SleepTimerRender {
 
   /// The Lock Screen card, as iOS shows it: rounded, on the Lock Screen.
   @MainActor static func card(_ face: SleepTimerFace) -> some View {
-    SleepTimerCard(face) { Button("Awake") {} }
+    SleepTimerCard(face: face) { Button("Awake") {} }
       .clipShape(RoundedRectangle(cornerRadius: 26))
       .frame(width: cardWidth)
       .padding(14)
@@ -48,7 +48,7 @@ enum SleepTimerRender {
         Capsule().fill(.black).frame(width: 160, height: 40)
       }
 
-      SleepTimerExpanded(face) { Button("Awake") {} }
+      SleepTimerExpanded(face: face) { Button("Awake") {} }
         .padding(.top, 18)
         .padding(.horizontal, 20)
         .padding(.bottom, 20)

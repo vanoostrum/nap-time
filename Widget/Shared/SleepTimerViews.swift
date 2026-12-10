@@ -65,12 +65,7 @@ struct SleepTimerColors {
 /// The card on the Lock Screen: the avatar, "Mila is sleeping", the timer, "since 19:42", and "Awake".
 struct SleepTimerCard<Awake: View>: View {
   let face: SleepTimerFace
-  let awake: Awake
-
-  init(_ face: SleepTimerFace, @ViewBuilder awake: () -> Awake) {
-    self.face = face
-    self.awake = awake()
-  }
+  @ViewBuilder let awake: Awake
 
   var body: some View {
     let colors = face.colors
@@ -166,12 +161,7 @@ struct SleepTimerIslandTimer: View {
 /// The expanded Dynamic Island: the avatar, "Mila is sleeping", the timer, "since 19:42", and "Awake".
 struct SleepTimerExpanded<Awake: View>: View {
   let face: SleepTimerFace
-  let awake: Awake
-
-  init(_ face: SleepTimerFace, @ViewBuilder awake: () -> Awake) {
-    self.face = face
-    self.awake = awake()
-  }
+  @ViewBuilder let awake: Awake
 
   var body: some View {
     let colors = face.colors
