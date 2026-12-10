@@ -68,7 +68,7 @@ python3 scripts/drive_app.py
 It uses the head commit of the open PR of the current branch (or `--pr N`, or `--sha SHA`). It:
 
 1. Waits for the `Screenshots` run of that commit to exist and finish. It checks every 30 seconds, for at most 30 minutes (`--timeout`). After that it fails with `no Screenshots run finished for commit <sha>`.
-2. Gets the PNG files. It tries the `screenshots` artifact first, with `gh api`. In the cloud sessions, the artifact host (`*.blob.core.windows.net`) is not reachable, so it reads the branch `screenshots/<PR branch>` instead. The `Screenshots` job pushes the files to `<head sha>/` on that branch on every run. **The branch is the path that works in the cloud sessions.** The output line `Source:` names the path that it used.
+2. Gets the PNG files. It tries the `screenshots` artifact first, with `gh api`. In the cloud sessions, the artifact host (`*.blob.core.windows.net`) is not reachable, so it reads the branch `screenshots/<PR branch>` instead. The `Screenshots` job pushes the files to `<head sha>/` on that branch on every run. **The branch is the path that works in the cloud sessions.** The output line `Source:` names the path that it used. When the branch has no folder for the commit, each entry point counts as missing. Any other `gh api` error ends the run with `FAIL: gh api <path>: <error>`.
 3. Saves every file to `build/evidence/<sha>/` (or `--out DIR`).
 4. Fails for each entry point in the list with no PNG, and for a `Screenshots` run that did not succeed, with the names of the failed tests from `test-summary.json`.
 

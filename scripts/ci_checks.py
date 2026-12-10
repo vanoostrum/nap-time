@@ -7,40 +7,11 @@ Exit 0 when every check succeeded, 1 when one failed or did not finish in time.
 """
 
 import argparse
-import json
 import re
-import subprocess
 import sys
 import time
 
-REPO = "vanoostrum/nap-time"
-
-
-def gh(path, raw=False):
-    """Calls `gh api`, with up to 3 tries for a network error or a 5xx answer."""
-    args = ["gh", "api", path]
-    if raw:
-        args[2:2] = ["-H", "Accept: application/vnd.github.raw"]
-    for attempt in range(3):
-        result = subprocess.run(args, capture_output=True)
-        error = result.stderr.decode(errors="replace").strip()
-        if result.returncode == 0 or not re.search(r"HTTP 5\d\d|timeout|connection", error, re.IGNORECASE):
-            break
-        time.sleep(5 * (attempt + 1))
-    if result.returncode != 0:
-        raise RuntimeError(f"gh api {path}: {error}")
-    return result.stdout if raw else json.loads(result.stdout)
-
-
-def head_sha(pr):
-    if pr:
-        return gh(f"repos/{REPO}/pulls/{pr}")["head"]["sha"]
-    branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
-    owner = REPO.split("/")[0]
-    pulls = gh(f"repos/{REPO}/pulls?head={owner}:{branch}&state=open")
-    if not pulls:
-        sys.exit(f"No open PR for branch {branch}. Pass --sha or --pr.")
-    return pulls[0]["head"]["sha"]
+from github import REPO, gh, pull_head
 
 
 def latest_runs(sha):
@@ -87,7 +58,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=45, help="minutes")
     parser.add_argument("checks", nargs="+")
     args = parser.parse_args()
-    sha = args.sha or head_sha(args.pr)
+    sha = args.sha or pull_head(args.pr)[0]
     print(f"Commit {sha}, checks: {', '.join(args.checks)}")
 
     deadline = time.time() + args.timeout * 60
