@@ -60,6 +60,10 @@ _Avoid_: start button, sleep button
 
 ### The week
 
+**Calendar date**:
+A year, a month, and a day in the Gregorian calendar, with no time and no time zone. A birthdate, the name of a sleep day, and today's date are calendar dates.
+_Avoid_: birth date (for a date that is not a birthdate)
+
 **Sleep day**:
 The time from 18:00 on one date to 18:00 on the next, which is 23 or 25 hours on the day the clock changes. It carries the name of the second date, so a night that starts after 18:00 counts for the morning it ends in. A sleep belongs to the sleep day it starts in, and counts whole there.
 _Avoid_: calendar day, 24-hour period

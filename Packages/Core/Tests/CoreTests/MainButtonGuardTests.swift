@@ -1,5 +1,6 @@
-import Core
 import Testing
+
+@testable import Core
 
 @Suite struct MainButtonGuardTests {
   /// Any instant works: the guard only compares the taps.

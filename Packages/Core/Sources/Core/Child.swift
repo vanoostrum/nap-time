@@ -4,11 +4,11 @@ import Foundation
 public struct Child: Identifiable, Hashable, Sendable {
   public let id: UUID
   public var name: String
-  public var birthDate: BirthDate
+  public var birthDate: CalendarDate
   /// The image data as the family store keeps it, or `nil` for no photo.
   public var photo: Data?
 
-  public init(id: UUID, name: String, birthDate: BirthDate, photo: Data?) {
+  public init(id: UUID, name: String, birthDate: CalendarDate, photo: Data?) {
     self.id = id
     self.name = name
     self.birthDate = birthDate
@@ -16,18 +16,23 @@ public struct Child: Identifiable, Hashable, Sendable {
   }
 
   /// The first letter of the name, for the avatar of a child without a photo.
-  public var initial: String { name.first.map { String($0).uppercased() } ?? "" }
+  public var initial: String { ChildName.initial(of: name) }
 }
 
 /// The rule for a child's name.
 public enum ChildName {
-  public static let maxLength = 30
+  private static let maxLength = 30
 
   /// The trimmed name, or `nil` when it is empty or longer than `maxLength` characters.
   public static func validated(_ raw: String) -> String? {
     let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !name.isEmpty, name.count <= maxLength else { return nil }
     return name
+  }
+
+  /// The first letter of `name`, upper-case, for an avatar without a photo. Empty for an empty name.
+  public static func initial(of name: String) -> String {
+    name.first.map { String($0).uppercased() } ?? ""
   }
 }
 
@@ -37,5 +42,13 @@ public enum SelectedChild {
   public static func id(saved: Child.ID?, in children: [Child]) -> Child.ID? {
     if let saved, children.contains(where: { $0.id == saved }) { return saved }
     return children.first?.id
+  }
+}
+
+/// The second line of a child's row in Settings.
+public enum ChildRow {
+  /// "1 year · 11–14 h": the age, as the age text of "Add a child" gives it, and the recommended range.
+  public static func text(birthDate: CalendarDate, today: CalendarDate) -> String {
+    "\(Age(of: birthDate, on: today).text) · \(RecommendedRange(birthDate: birthDate, on: today))"
   }
 }

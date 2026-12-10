@@ -7,7 +7,7 @@ import SwiftUI
 /// (`design/pages/settings/*.html`).
 struct SettingsView: View {
   let store: FamilyStore
-  let today: BirthDate
+  let today: CalendarDate
   let calendar: Calendar
   /// A child was added from Settings: the home screen shows it.
   let onAdded: (Child.ID) -> Void

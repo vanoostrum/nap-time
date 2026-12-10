@@ -1,32 +1,22 @@
 import Foundation
 
-/// A point on Earth, in degrees.
-public struct Coordinate: Equatable, Sendable {
-  public var latitude: Double
-  public var longitude: Double
-
-  public init(latitude: Double, longitude: Double) {
-    self.latitude = latitude
-    self.longitude = longitude
-  }
-
-  /// The sky uses the sun times of Utrecht (ADR 0007).
-  public static let utrecht = Coordinate(latitude: 52.0907, longitude: 5.1214)
-}
-
 /// The sunrise and the sunset of one date, from the NOAA solar calculator equations with the standard zenith of 90.833°.
-public struct SunTimes: Equatable, Sendable {
-  public let sunrise: Date
-  public let sunset: Date
+struct SunTimes: Equatable, Sendable {
+  let sunrise: Date
+  let sunset: Date
 
-  /// The sun times of Utrecht, or of `coordinate`, on the calendar date `date`.
+  /// The sky uses the sun times of Utrecht (ADR 0007), at this latitude and longitude in degrees.
+  private static let latitude = 52.0907
+  private static let longitude = 5.1214
+
+  /// The sun times of Utrecht (ADR 0007) on the calendar date `date`.
   ///
   /// The equations count from midnight UTC of `date`. For the Netherlands, the sunrise and
   /// the sunset fall on the same date in UTC and in local time, also on the days the clock changes.
-  public init(on date: BirthDate, at coordinate: Coordinate = .utrecht) {
+  init(on date: CalendarDate) {
     let midnight = Double(date.dayNumber) * 86_400
-    sunrise = Date(timeIntervalSince1970: midnight + Self.minutes(.rise, midnight: midnight, at: coordinate) * 60)
-    sunset = Date(timeIntervalSince1970: midnight + Self.minutes(.set, midnight: midnight, at: coordinate) * 60)
+    sunrise = Date(timeIntervalSince1970: midnight + Self.minutes(.rise, midnight: midnight) * 60)
+    sunset = Date(timeIntervalSince1970: midnight + Self.minutes(.set, midnight: midnight) * 60)
   }
 
   private enum Event: Double {
@@ -36,15 +26,15 @@ public struct SunTimes: Equatable, Sendable {
 
   /// Minutes after midnight UTC. The sun's position is taken at the time of the event, so the
   /// estimate starts at noon and is refined three times.
-  private static func minutes(_ event: Event, midnight: TimeInterval, at coordinate: Coordinate) -> Double {
+  private static func minutes(_ event: Event, midnight: TimeInterval) -> Double {
     var minutes = 720.0
     for _ in 0..<3 {
       let sun = SolarPosition(at: midnight + minutes * 60)
-      let latitude = radians(coordinate.latitude)
+      let latitude = radians(Self.latitude)
       let cosHourAngle =
         cos(radians(90.833)) / (cos(latitude) * cos(sun.declination)) - tan(latitude) * tan(sun.declination)
       let hourAngle = degrees(acos(min(1, max(-1, cosHourAngle))))
-      minutes = 720 - 4 * coordinate.longitude - sun.equationOfTime + event.rawValue * 4 * hourAngle
+      minutes = 720 - 4 * longitude - sun.equationOfTime + event.rawValue * 4 * hourAngle
     }
     return minutes
   }
@@ -93,11 +83,11 @@ public enum SkyPhase: String, CaseIterable, Sendable {
   case sunrise
 
   /// How long before and after the sun time sunrise and sunset last.
-  public static let halfWidth: TimeInterval = 30 * 60
+  private static let halfWidth: TimeInterval = 30 * 60
 
   /// The sky at `instant` in `timeZone`, from the sun times of Utrecht. A running sleep does not change it.
-  public init(at instant: Date, in timeZone: TimeZone) {
-    let sun = SunTimes(on: BirthDate(instant, in: Calendar.gregorian(in: timeZone)))
+  init(at instant: Date, in timeZone: TimeZone) {
+    let sun = SunTimes(on: CalendarDate(instant, in: timeZone))
     self =
       switch instant {
       case ..<sun.sunrise.addingTimeInterval(-Self.halfWidth): .night
@@ -110,8 +100,8 @@ public enum SkyPhase: String, CaseIterable, Sendable {
 
   /// The first phase edge after `instant` in `timeZone`:
   /// sunrise or sunset, minus or plus 30 minutes.
-  public static func nextChange(after instant: Date, in timeZone: TimeZone) -> Date {
-    let today = BirthDate(instant, in: Calendar.gregorian(in: timeZone))
+  static func nextChange(after instant: Date, in timeZone: TimeZone) -> Date {
+    let today = CalendarDate(instant, in: timeZone)
     let edges = [today, today.adding(days: 1)].flatMap { date in
       let sun = SunTimes(on: date)
       return [sun.sunrise, sun.sunset].flatMap { [$0 - halfWidth, $0 + halfWidth] }

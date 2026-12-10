@@ -12,8 +12,8 @@ func date(_ iso: String) -> Date {
   return formatter.date(from: iso)!
 }
 
-func day(_ year: Int, _ month: Int, _ day: Int) -> BirthDate {
-  BirthDate(year: year, month: month, day: day)!
+func day(_ year: Int, _ month: Int, _ day: Int) -> CalendarDate {
+  CalendarDate(year: year, month: month, day: day)!
 }
 
 /// A test-mode store with the seed, the clock at `now`, and `--fail-writes` when `failsWrites` is true. With a fake

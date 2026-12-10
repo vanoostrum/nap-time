@@ -1,5 +1,6 @@
-import Core
 import Testing
+
+@testable import Core
 
 @Suite struct RecommendedRangeTests {
   private let today = day(2026, 6, 21)
@@ -16,7 +17,7 @@ import Testing
     (day(2020, 6, 21), 9, 12),  // the 6th birthday
     (day(2019, 6, 20), 9, 12),  // 7 years and 1 day
   ])
-  func rangeForEachBandEdge(birthDate: BirthDate, lower: Int, upper: Int) {
+  func rangeForEachBandEdge(birthDate: CalendarDate, lower: Int, upper: Int) {
     let range = RecommendedRange(birthDate: birthDate, on: today)
     #expect(range.lowerHours == lower)
     #expect(range.upperHours == upper)

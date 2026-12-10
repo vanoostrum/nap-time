@@ -3,7 +3,7 @@ import Foundation
 /// A notification that asks a parent to check one child's log: no sleep logged by the usual bedtime plus one hour,
 /// or a sleep that has run for 14 hours. Each phone plans its own nudges.
 public struct Nudge: Equatable, Sendable {
-  public enum Kind: String, Sendable {
+  enum Kind: String, Sendable {
     case bedtime
     case longSleep
   }
@@ -11,19 +11,10 @@ public struct Nudge: Equatable, Sendable {
   /// The id of the notification request, from `NudgeID`.
   public let id: String
   public let fireDate: Date
-  public let kind: Kind
+  let kind: Kind
   public let childID: UUID
   public let title: String
   public let body: String
-
-  public init(id: String, fireDate: Date, kind: Kind, childID: UUID, title: String, body: String) {
-    self.id = id
-    self.fireDate = fireDate
-    self.kind = kind
-    self.childID = childID
-    self.title = title
-    self.body = body
-  }
 }
 
 /// The ids of the app's notification requests.
@@ -34,12 +25,12 @@ public enum NudgeID {
   }
 
   /// The bedtime nudge of one child on one evening: "bedtime-", the child id, and the date of the evening's 18:00.
-  public static func bedtime(childID: UUID, evening: BirthDate) -> String {
+  static func bedtime(childID: UUID, evening: CalendarDate) -> String {
     "bedtime-\(childID.uuidString)-\(evening.year)-\(twoDigits(evening.month))-\(twoDigits(evening.day))"
   }
 
   /// True for the id of a nudge, of either kind.
-  public static func isNudge(_ id: String) -> Bool {
+  fileprivate static func isNudge(_ id: String) -> Bool {
     id.hasPrefix("bedtime-") || id.hasPrefix("long-sleep-")
   }
 }
@@ -47,15 +38,15 @@ public enum NudgeID {
 /// The nudges that a phone plans for the children and their sleeps.
 public enum NudgeSchedule {
   /// A running sleep gets its long-sleep nudge after this much real time.
-  public static let longSleep: TimeInterval = 14 * 3600
+  static let longSleep: TimeInterval = 14 * 3600
   /// The evenings that the plan looks at: the evening that began the current sleep day, and the 6 after it.
-  public static let horizon = 7
+  private static let horizon = 7
   /// A child gets bedtime nudges for at most this many evenings.
-  public static let bedtimeEvenings = 5
+  private static let bedtimeEvenings = 5
   /// iOS keeps at most 64 pending notifications.
-  public static let limit = 64
+  private static let limit = 64
   /// An evening gets a bedtime nudge only with this many nights in its 7 sleep days before.
-  public static let nightsNeeded = 3
+  private static let nightsNeeded = 3
 
   /// At most `limit` nudges, sorted by fire date, then by id. Each fire date is after `now`.
   ///
@@ -66,10 +57,10 @@ public enum NudgeSchedule {
   /// evening. A running sleep silences the first evening whose fire date is after `now`.
   ///
   /// Long sleep: the running sleep with the earliest start, then the lowest id, fires at its start plus 14 hours.
-  public static func nudges(children: [Child], sleeps: [Sleep], now: Date, timeZone: TimeZone) -> [Nudge] {
+  public static func nudges(children: [Child], sleeps: [Sleep], now: Date, in timeZone: TimeZone) -> [Nudge] {
     let all = children.flatMap { child in
       let own = sleeps.filter { $0.childID == child.id }
-      let bedtime = bedtimeNudges(child, own, now: now, timeZone: timeZone)
+      let bedtime = bedtimeNudges(child, own, now: now, in: timeZone)
       return bedtime + [longSleepNudge(child, own, now: now)].compactMap { $0 }
     }
     let sorted = all.sorted { $0.fireDate != $1.fireDate ? $0.fireDate < $1.fireDate : $0.id < $1.id }
@@ -77,18 +68,18 @@ public enum NudgeSchedule {
   }
 
   private struct Evening {
-    let date: BirthDate
+    let date: CalendarDate
     let bedtime: TimeOfDay
     let fireDate: Date
     let silenceStart: Date
     let since: TimeOfDay
   }
 
-  private static func bedtimeNudges(_ child: Child, _ sleeps: [Sleep], now: Date, timeZone: TimeZone) -> [Nudge] {
+  private static func bedtimeNudges(_ child: Child, _ sleeps: [Sleep], now: Date, in timeZone: TimeZone) -> [Nudge] {
     let first = SleepDay(containing: now, in: timeZone).name.adding(days: -1)
     let nights = sleeps.filter { $0.kind == .night }
     let evenings = (0..<horizon).compactMap { offset in
-      evening(first.adding(days: offset), nights: nights, timeZone: timeZone)
+      evening(first.adding(days: offset), nights: nights, in: timeZone)
     }
     let silencedByRunning =
       sleeps.contains(where: \.isRunning) ? evenings.first { $0.fireDate > now }?.date : nil
@@ -108,7 +99,7 @@ public enum NudgeSchedule {
       }
   }
 
-  private static func evening(_ date: BirthDate, nights: [Sleep], timeZone: TimeZone) -> Evening? {
+  private static func evening(_ date: CalendarDate, nights: [Sleep], in timeZone: TimeZone) -> Evening? {
     let window = date.adding(days: -6)...date
     let windowNights = nights.filter { window.contains(SleepDay(containing: $0.start, in: timeZone).name) }
     guard windowNights.count >= nightsNeeded,
@@ -118,30 +109,13 @@ public enum NudgeSchedule {
     let isBefore1800 = afterNoon < 6 * 3600
     return Evening(
       date: date, bedtime: bedtime,
-      fireDate: wallClock(date, afterNoon: afterNoon + 3600, timeZone: timeZone),
-      silenceStart: wallClock(date, afterNoon: isBefore1800 ? afterNoon : 6 * 3600, timeZone: timeZone),
+      fireDate: date.instant(afterNoon: afterNoon + 3600, in: timeZone),
+      silenceStart: date.instant(afterNoon: isBefore1800 ? afterNoon : 6 * 3600, in: timeZone),
       since: isBefore1800 ? bedtime : TimeOfDay(hour: 18, minute: 0))
   }
 
-  /// The instant `afterNoon` of wall-clock time after 12:00 on `date`. A time in the gap of the change to summer
-  /// time moves to the end of the gap, and a time in the repeated hour takes its first occurrence.
-  private static func wallClock(_ date: BirthDate, afterNoon: TimeInterval, timeZone: TimeZone) -> Date {
-    let day: TimeInterval = 24 * 3600
-    let total = 12 * 3600 + afterNoon
-    let calendar = Calendar.gregorian(in: timeZone)
-    let midnight = date.adding(days: Int(total / day)).date(in: calendar)
-    let minutes = Int(total.truncatingRemainder(dividingBy: day) / 60)
-    let parts = DateComponents(hour: minutes / 60, minute: minutes % 60, second: 0)
-    return calendar.nextDate(
-      after: midnight.addingTimeInterval(-1), matching: parts, matchingPolicy: .nextTime, repeatedTimePolicy: .first,
-      direction: .forward) ?? midnight
-  }
-
   private static func longSleepNudge(_ child: Child, _ sleeps: [Sleep], now: Date) -> Nudge? {
-    let earliest = sleeps.filter(\.isRunning).min { a, b in
-      a.start != b.start ? a.start < b.start : a.id.uuidString < b.id.uuidString
-    }
-    guard let sleep = earliest else { return nil }
+    guard let sleep = sleeps.filter(\.isRunning).min(by: Sleep.startsFirst) else { return nil }
     let fireDate = sleep.start.addingTimeInterval(longSleep)
     guard fireDate > now else { return nil }
     return Nudge(

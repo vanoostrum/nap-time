@@ -2,11 +2,11 @@ import Foundation
 
 /// A 30-minute span of bedtimes that the app suggests: the usual wake-up time minus the night the child needs,
 /// which is the middle of the recommended range minus the child's naps.
-public struct BedtimeWindow: Equatable, Sendable {
-  public let start: TimeOfDay
-  public let end: TimeOfDay
+struct BedtimeWindow: Equatable, Sendable {
+  let start: TimeOfDay
+  let end: TimeOfDay
 
-  public init(start: TimeOfDay, end: TimeOfDay) {
+  init(start: TimeOfDay, end: TimeOfDay) {
     self.start = start
     self.end = end
   }
@@ -14,7 +14,7 @@ public struct BedtimeWindow: Equatable, Sendable {
   /// The window around the ideal bedtime: the rounded usual wake-up time minus the middle of `range`
   /// plus `averageNap`. It runs from 15 minutes before to 15 minutes after, each end rounded to 5 minutes.
   /// `nil` without a usual wake-up time.
-  public init?(wakeUp: TimeOfDay?, range: RecommendedRange, averageNap: TimeInterval) {
+  init?(wakeUp: TimeOfDay?, range: RecommendedRange, averageNap: TimeInterval) {
     guard let wakeUp else { return nil }
     let night = TimeInterval(range.lowerHours + range.upperHours) * 1800 - averageNap
     let ideal = wakeUp.roundedToFiveMinutes.seconds - night
@@ -25,7 +25,7 @@ public struct BedtimeWindow: Equatable, Sendable {
   /// The mean nap time per sleep day of `days`: each nap counts whole for the day it starts in, as the hours per
   /// day do (ADR 0006).
   /// 0 with no days.
-  public static func averageNap(of sleeps: [Sleep], on days: [SleepDay], now: Date, in timeZone: TimeZone)
+  static func averageNap(of sleeps: [Sleep], on days: [SleepDay], now: Date, in timeZone: TimeZone)
     -> TimeInterval
   {
     guard !days.isEmpty else { return 0 }
@@ -61,28 +61,23 @@ public struct WhatToTry: Sendable {
     public let text: String
     /// `nil` for a tip without a bedtime window.
     public let bold: String?
-
-    public init(text: String, bold: String?) {
-      self.text = text
-      self.bold = bold
-    }
   }
 
   /// The counted days a week needs before it shows a tip.
-  public static let neededDays = 4
+  private static let neededDays = 4
 
   public let content: Content
   /// The window for the tip. `nil` while the card asks to keep logging, and without a usual wake-up time.
-  public let window: BedtimeWindow?
+  let window: BedtimeWindow?
   /// The range of the last day of the week.
-  public let range: RecommendedRange
+  let range: RecommendedRange
   /// The child is under 1 on the last day of the week.
-  public let isUnderOne: Bool
+  let isUnderOne: Bool
   /// The week holds the current sleep day.
-  public let isCurrentWeek: Bool
+  let isCurrentWeek: Bool
 
   /// The card for `week`. `sleeps` are the sleeps of one child, born on `birthDate`. `nil` for a week with no sleeps.
-  public init?(week: Week, sleeps: [Sleep], birthDate: BirthDate, now: Date, in timeZone: TimeZone) {
+  public init?(week: Week, sleeps: [Sleep], birthDate: CalendarDate, now: Date, in timeZone: TimeZone) {
     let stats = WeekStats(week: week, sleeps: sleeps, birthDate: birthDate, now: now, in: timeZone)
     guard stats.hasSleep else { return nil }
     range = stats.range
@@ -94,7 +89,7 @@ public struct WhatToTry: Sendable {
       window = nil
       return
     }
-    let nights = UsualBedtime.nights(of: sleeps, in: week, timeZone: timeZone)
+    let nights = UsualBedtime.nights(of: sleeps, during: week, in: timeZone)
     let usual = UsualBedtime(nights: nights, in: timeZone)
     window = BedtimeWindow(
       wakeUp: usual.wakeUp, range: range,
@@ -134,19 +129,11 @@ public struct WhatToTry: Sendable {
   private static func lastNapEndsLate(
     on day: SleepDay, bedtime: TimeOfDay, sleeps: [Sleep], now: Date, in timeZone: TimeZone
   ) -> Bool {
-    let interval = day.interval(in: timeZone)
-    let lastNap =
-      sleeps
-      .filter { $0.kind == .nap && $0.start >= interval.start && $0.start < interval.end }
-      .max { $0.start < $1.start }
+    let lastNap = day.sleeps(startingIn: sleeps, in: timeZone).filter { $0.kind == .nap }.max { $0.start < $1.start }
     guard let lastNap else { return false }
     // The bedtime after the day: on its named date, or on the next date for a bedtime after midnight.
-    let date = bedtime.seconds >= 12 * 3600 ? day.name : day.name.adding(days: 1)
-    let seconds = Int(bedtime.seconds)
-    let parts = DateComponents(
-      year: date.year, month: date.month, day: date.day, hour: seconds / 3600, minute: seconds / 60 % 60,
-      second: seconds % 60)
-    guard let bedtimeInstant = Calendar.gregorian(in: timeZone).date(from: parts) else { return false }
+    let bedtimeInstant = day.name.instant(
+      afterNoon: TimeOfDay(seconds: bedtime.seconds - 12 * 3600).seconds, in: timeZone)
     return bedtimeInstant.timeIntervalSince(lastNap.end ?? now) < 3 * 3600
   }
 
@@ -156,7 +143,7 @@ public struct WhatToTry: Sendable {
   }
 
   /// The text of `content`, with the bold part from `window`.
-  public static func message(
+  static func message(
     _ content: Content, window: BedtimeWindow?, range: RecommendedRange, isCurrentWeek: Bool, name: String
   ) -> Message {
     let between = window.map { "between \($0.start) and \($0.end)" }

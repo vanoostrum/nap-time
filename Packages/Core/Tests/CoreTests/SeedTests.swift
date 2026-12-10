@@ -1,9 +1,72 @@
-import Core
 import Foundation
 import Testing
 
+@testable import Core
+
 @Suite struct SeedTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
+  private let executable = "/path/to/NapTime"
+
+  @Test func seedIsNoneByDefault() throws {
+    let mode = try LaunchArguments.parse([executable, "--test-mode"])
+    #expect(mode == .test(.standard))
+    #expect(TestEnvironment.standard.seed == .none)
+    #expect(Seed.none.children.isEmpty)
+    #expect(Seed.none.selectedIndex == nil)
+  }
+
+  @Test func familySeedHasMilaSelectedAndNoahWithADrawnPhoto() throws {
+    let mode = try LaunchArguments.parse([executable, "--test-mode", "--seed", "family"])
+    guard case .test(let environment) = mode else {
+      Issue.record("Expected test mode, got \(mode)")
+      return
+    }
+    #expect(environment.seed == .family)
+    let children = Seed.family.children
+    #expect(children.map(\.name) == ["Mila", "Noah"])
+    #expect(children.map(\.birthDate) == [day(2025, 3, 12), day(2022, 2, 10)])
+    #expect(children.map(\.drawsPhoto) == [false, true])
+    #expect(Seed.family.selectedIndex == 0)
+  }
+
+  @Test func theSharingSeedsParseWithTheirStateAndPendingJoin() throws {
+    let expected: [(String, Seed, FamilySharing, Bool)] = [
+      ("shared", .shared, .shared(partner: "Sam"), false),
+      ("invited", .invited, .invited, false),
+      ("partner", .partner, .joined(owner: "Alex"), false),
+      ("no-icloud", .noICloud, .noICloud, false),
+      ("joining", .joining, .joined(owner: "Alex"), true),
+      ("joined", .joined, .joined(owner: "Alex"), true),
+      ("duplicate-running", .duplicateRunning, .notShared, false),
+      ("overlapping", .overlapping, .notShared, false),
+    ]
+    for (name, seed, sharing, pendingJoin) in expected {
+      let mode = try LaunchArguments.parse([executable, "--test-mode", "--seed", name])
+      guard case .test(let environment) = mode else {
+        Issue.record("Expected test mode, got \(mode)")
+        return
+      }
+      #expect(environment.seed == seed)
+      #expect(seed.sharing == sharing)
+      #expect(seed.startsWithPendingJoin == pendingJoin)
+    }
+    #expect(Seed.family.sharing == .notShared)
+    #expect(!Seed.family.startsWithPendingJoin)
+  }
+
+  @Test func longNameSeedHasOneChildWith30Characters() throws {
+    let mode = try LaunchArguments.parse([executable, "--test-mode", "--seed", "long-name"])
+    guard case .test(let environment) = mode else {
+      Issue.record("Expected test mode, got \(mode)")
+      return
+    }
+    #expect(environment.seed == .longName)
+    let children = Seed.longName.children
+    #expect(children.map(\.name) == ["Maximiliana Rosalind Pepperpot"])
+    #expect(children.first?.name.count == 30)
+    #expect(children.first?.birthDate == day(2025, 3, 12))
+    #expect(children.first?.drawsPhoto == false)
+    #expect(Seed.longName.selectedIndex == 0)
+  }
 
   @Test func familyHasMilasLastNight() {
     #expect(
@@ -64,7 +127,7 @@ import Testing
     let children = Seed.partner.children
     #expect(children.map(\.name) == ["Lou", "Mila", "Noah"])
     #expect(children.map(\.onlyOnThisPhone) == [true, false, false])
-    #expect(children[0].birthDate == BirthDate(year: 2024, month: 5, day: 3)!)
+    #expect(children[0].birthDate == CalendarDate(year: 2024, month: 5, day: 3)!)
     #expect(Array(children.dropFirst()) == Seed.family.children)
     #expect(Seed.partner.selectedIndex == 1)
     #expect(
@@ -92,9 +155,7 @@ import Testing
   @Test func overlappingMergesIntoTheSleepsOfTheSpec() {
     let mila = UUID()
     let noah = UUID()
-    let sleeps = Seed.overlapping.sleeps.map { seed in
-      Sleep(id: UUID(), childID: seed.childIndex == 0 ? mila : noah, start: seed.start, end: seed.end, kind: seed.kind)
-    }
+    let sleeps = seedSleeps(.overlapping, childIDs: [0: mila, 1: noah])
     let merges = SleepMerge.merges(of: sleeps)
     #expect(merges.count == 2)
     let noahs = merges.first { $0.kept.childID == noah }
@@ -130,28 +191,6 @@ import Testing
     #expect(environment.seed.rawValue == name)
     #expect(environment.timeZone.identifier == "Europe/Amsterdam")
   }
-
-  /// What the home screen shows for Mila with each seed at the time its UI test passes.
-  @Test(arguments: [
-    (Seed.family, "2026-06-21T10:00:00+02:00", "Mila is awake", "since 06:55 · 11 h 10 m slept today", SkyPhase.day),
-    (.sleeping, "2026-06-21T23:30:00+02:00", "Mila is sleeping", "3 h 48 m · since 19:42", .night),
-    (.napping, "2026-06-21T13:50:00+02:00", "Mila is sleeping", "45 m · since 13:05", .day),
-    (.evening, "2026-06-21T22:05:00+02:00", "Mila is awake", "since 15:10 · 12 h 05 m slept today", .sunset),
-    (.evening, "2026-06-21T23:30:00+02:00", "Mila is awake", "since 15:10 · 12 h 05 m slept today", .night),
-    (.winterMorning, "2026-11-15T08:00:00+01:00", "Mila is awake", "since 06:40 · 10 h 52 m slept today", .sunrise),
-  ])
-  func milasStatusForEachSeed(seed: Seed, now: String, heading: String, line: String, sky: SkyPhase) {
-    let childID = UUID()
-    let sleeps = seed.sleeps.filter { $0.childIndex == 0 }.map {
-      Sleep(id: UUID(), childID: childID, start: $0.start, end: $0.end, kind: $0.kind)
-    }
-    let status = ChildStatus(sleeps: sleeps, now: date(now), in: amsterdam)
-    #expect(status.heading(name: "Mila") == heading)
-    #expect(status.line == line)
-    #expect(status.sky == sky)
-  }
-
-  // MARK: The week seeds
 
   @Test func weekIsTheFamilyWithMilasWeekAndOneNapOfNoah() {
     #expect(Seed.week.children == Seed.family.children)
@@ -205,7 +244,7 @@ import Testing
   /// `charts/empty.html`: Noah's week on Wednesday 11 November at 10:00.
   @Test func noahsCurrentWeekIsEmptyAndHisArrowsGoBackToHisNap() {
     let childID = UUID()
-    let sleeps = sleeps(of: 1, in: Seed.week, childID: childID)
+    let sleeps = seedSleeps(Seed.week, childIDs: [1: childID])
     let now = date("2026-11-11T10:00:00+01:00")
     let week = Week.opening(now: now, in: amsterdam)
     let stats = WeekStats(
@@ -218,21 +257,15 @@ import Testing
     #expect(weeks.upperBound == week)
   }
 
-  private func sleeps(of childIndex: Int, in seed: Seed, childID: UUID) -> [Sleep] {
-    seed.sleeps.filter { $0.childIndex == childIndex }.map {
-      Sleep(id: UUID(), childID: childID, start: $0.start, end: $0.end, kind: $0.kind)
-    }
-  }
-
-  private func milasWeek(_ seed: Seed, monday: BirthDate, now: String) -> WeekStats {
+  private func milasWeek(_ seed: Seed, monday: CalendarDate, now: String) -> WeekStats {
     WeekStats(
-      week: Week(containing: SleepDay(named: monday)), sleeps: sleeps(of: 0, in: seed, childID: UUID()),
+      week: Week(containing: SleepDay(named: monday)), sleeps: seedSleeps(seed, childIDs: [0: UUID()]),
       birthDate: seed.children[0].birthDate, now: date(now), in: amsterdam)
   }
 
-  private func milasBedtime(_ seed: Seed, monday: BirthDate) -> UsualBedtime {
+  private func milasBedtime(_ seed: Seed, monday: CalendarDate) -> UsualBedtime {
     let week = Week(containing: SleepDay(named: monday))
-    let nights = UsualBedtime.nights(of: sleeps(of: 0, in: seed, childID: UUID()), in: week, timeZone: amsterdam)
+    let nights = UsualBedtime.nights(of: seedSleeps(seed, childIDs: [0: UUID()]), during: week, in: amsterdam)
     return UsualBedtime(nights: nights, in: amsterdam)
   }
 }

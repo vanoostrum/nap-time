@@ -185,7 +185,7 @@ public final class FamilyStore {
   /// On a phone that joined a family, the child goes into the shared store. Else it goes into the private store,
   /// and on the owner's phone the next store change moves it into the family share.
   @discardableResult
-  public func add(name: String, birthDate: BirthDate, photo: Data?) async throws -> Child {
+  public func add(name: String, birthDate: CalendarDate, photo: Data?) async throws -> Child {
     let stored = try await Self.prepared(photo)
     let id = UUID()
     try insertChild(
@@ -207,7 +207,7 @@ public final class FamilyStore {
   }
 
   /// Changes a child's name and birthdate. A new photo replaces the old one; `nil` keeps the old one.
-  public func update(_ id: Child.ID, name: String, birthDate: BirthDate, newPhoto: Data?) async throws {
+  public func update(_ id: Child.ID, name: String, birthDate: CalendarDate, newPhoto: Data?) async throws {
     let stored = try await Self.prepared(newPhoto)
     let object = try childObject(id)
     write(name: name, birthDate: birthDate, to: object)
@@ -436,7 +436,7 @@ public final class FamilyStore {
 
   @discardableResult
   private func insertChild(
-    id: UUID, name: String, birthDate: BirthDate, photo: Data?, addedAt: Date, into store: NSPersistentStore
+    id: UUID, name: String, birthDate: CalendarDate, photo: Data?, addedAt: Date, into store: NSPersistentStore
   ) throws -> NSManagedObject {
     let object = NSManagedObject(entity: try entity(Key.entity), insertInto: context)
     context.assign(object, to: store)

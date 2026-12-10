@@ -237,7 +237,7 @@ struct SleepFormView: View {
   }
 
   /// The earliest time a picker allows: the start of the child's birthdate.
-  private var earliest: Date { child.birthDate.date(in: calendar) }
+  private var earliest: Date { child.birthDate.date(in: calendar.timeZone) }
 
   private func timeSheet(_ field: Field) -> some View {
     WheelSheet(

@@ -1,43 +1,5 @@
 import Foundation
 
-extension SleepDay {
-  /// The sleeps that start in this sleep day, oldest first. A sleep belongs to the sleep day that holds its start,
-  /// also when it crosses 18:00 (ADR 0006). A sleep that starts at exactly 18:00 belongs to the later day.
-  public func sleeps(startingIn sleeps: [Sleep], in timeZone: TimeZone) -> [Sleep] {
-    let interval = interval(in: timeZone)
-    return
-      sleeps
-      .filter { interval.start <= $0.start && $0.start < interval.end }
-      .sorted { $0.start < $1.start }
-  }
-
-  /// True from 18:00 on the named date. A day with a running sleep stays "so far" after that (`isDone`).
-  public func hasEnded(now: Date, in timeZone: TimeZone) -> Bool {
-    interval(in: timeZone).end <= now
-  }
-
-  /// True when 18:00 on the named date has passed and none of `sleepsOfTheDay` runs.
-  func isDone(with sleepsOfTheDay: [Sleep], now: Date, in timeZone: TimeZone) -> Bool {
-    hasEnded(now: now, in: timeZone) && !sleepsOfTheDay.contains(where: \.isRunning)
-  }
-
-  /// The full time asleep of the sleeps that start in this sleep day. A running sleep counts until `now`.
-  func asleep(startingIn sleeps: [Sleep], now: Date, in timeZone: TimeZone) -> TimeInterval {
-    Self.fullDuration(of: self.sleeps(startingIn: sleeps, in: timeZone), now: now)
-  }
-
-  /// The sum of the full durations of `sleeps`. A running sleep counts until `now`.
-  static func fullDuration(of sleeps: [Sleep], now: Date) -> TimeInterval {
-    sleeps.reduce(0) { $0 + max(0, ($1.end ?? now).timeIntervalSince($1.start)) }
-  }
-
-  /// "Mon".
-  public var shortDayName: String { String(name.weekdayName.prefix(3)) }
-
-  /// "Monday 2 Nov".
-  var longTitle: String { "\(name.weekdayName) \(name.day) \(name.shortMonth)" }
-}
-
 /// The part of one sleep inside one sleep day, on the timeline's scale of 24 clock hours from 18:00.
 public struct TimelineSegment: Hashable, Sendable {
   public let sleepID: UUID
@@ -71,7 +33,7 @@ public enum Timeline {
   /// The timeline shows clock time, so a sleep that crosses 18:00 has a part in each row, though it counts only
   /// for the day it starts in. A segment sits at its clock times, so on the day the clock changes the row still
   /// spans 24 hours.
-  public static func segments(on sleepDay: SleepDay, sleeps: [Sleep], now: Date, in timeZone: TimeZone)
+  static func segments(on sleepDay: SleepDay, sleeps: [Sleep], now: Date, in timeZone: TimeZone)
     -> [TimelineSegment]
   {
     let interval = sleepDay.interval(in: timeZone)
@@ -120,16 +82,16 @@ public struct DaySheet: Sendable {
     public let editLabel: String
   }
 
-  public let sleepDay: SleepDay
+  let sleepDay: SleepDay
   public let items: [Item]
   /// The full durations of the sleeps that start in the sleep day. A running sleep counts until now.
-  public let total: TimeInterval
+  let total: TimeInterval
   /// True when 18:00 on the named date has passed and none of the day's sleeps runs.
-  public let hasEnded: Bool
+  let hasEnded: Bool
   private let range: RecommendedRange
 
   /// `sleeps` are the sleeps of one child, born on `birthDate`.
-  public init(sleepDay: SleepDay, sleeps: [Sleep], birthDate: BirthDate, now: Date, in timeZone: TimeZone) {
+  public init(sleepDay: SleepDay, sleeps: [Sleep], birthDate: CalendarDate, now: Date, in timeZone: TimeZone) {
     self.sleepDay = sleepDay
     let own = sleepDay.sleeps(startingIn: sleeps, in: timeZone)
     items = own.map { sleep in

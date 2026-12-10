@@ -15,7 +15,7 @@ struct NapTimeApp: App {
       mode = try LaunchArguments.parse(arguments)
     } catch {
       // A bad launch argument would give wrong screenshots, so stop with the reason.
-      fatalError(error.description)
+      fatalError(String(describing: error))
     }
     // Test mode turns off animations: UIKit ones (sheets, pickers, the keyboard) here,
     // and SwiftUI ones with the transaction below. Normal mode keeps them.

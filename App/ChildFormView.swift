@@ -18,18 +18,18 @@ enum ChildFormKind {
 /// The form to add or edit a child: a photo, a name, and a birthdate.
 struct ChildFormView: View {
   let kind: ChildFormKind
-  let today: BirthDate
+  let today: CalendarDate
   let calendar: Calendar
   /// The child is only on this phone, so a delete reaches only this phone.
   var onlyOnThisPhone = false
   /// Saves the trimmed name, the birthdate, and the picked image data (`nil` when no photo was picked).
-  let onSave: (String, BirthDate, Data?) async throws -> Void
+  let onSave: (String, CalendarDate, Data?) async throws -> Void
   var onCancel: () -> Void = {}
   /// Deletes the child. When it throws, the form stays open under the delete alert.
   var onDelete: () throws -> Void = {}
 
   @State private var name: String
-  @State private var birthDate: BirthDate?
+  @State private var birthDate: CalendarDate?
   @State private var pickedItem: PhotosPickerItem?
   @State private var pickedPhoto: Data?
   @State private var showsDatePicker = false
@@ -45,8 +45,8 @@ struct ChildFormView: View {
   private static let logger = Logger(subsystem: "nl.clearblocks.naptime", category: "FamilyStore")
 
   init(
-    kind: ChildFormKind, today: BirthDate, calendar: Calendar, onlyOnThisPhone: Bool = false,
-    onSave: @escaping (String, BirthDate, Data?) async throws -> Void,
+    kind: ChildFormKind, today: CalendarDate, calendar: Calendar, onlyOnThisPhone: Bool = false,
+    onSave: @escaping (String, CalendarDate, Data?) async throws -> Void,
     onCancel: @escaping () -> Void = {}, onDelete: @escaping () throws -> Void = {}
   ) {
     self.kind = kind
@@ -83,7 +83,7 @@ struct ChildFormView: View {
 
   private var validName: String? { ChildName.validated(name) }
 
-  private var limits: ClosedRange<BirthDate> {
+  private var limits: ClosedRange<CalendarDate> {
     if let savedChild {
       BirthDateLimits.forEditing(saved: savedChild.birthDate, today: today)
     } else {
@@ -196,7 +196,8 @@ struct ChildFormView: View {
         .padding(.leading, 6)
       Button {
         nameIsFocused = false
-        draftDate = BirthDateLimits.wheelStart(chosen: birthDate, today: today, limits: limits).date(in: calendar)
+        draftDate = BirthDateLimits.wheelStart(chosen: birthDate, today: today, limits: limits).date(
+          in: calendar.timeZone)
         showsDatePicker = true
       } label: {
         HStack {
@@ -250,13 +251,13 @@ struct ChildFormView: View {
     WheelSheet(
       calendar: calendar,
       onDone: {
-        birthDate = BirthDate(draftDate, in: calendar)
+        birthDate = CalendarDate(draftDate, in: calendar.timeZone)
         showsDatePicker = false
       },
       picker: {
         DatePicker(
           "Birthdate", selection: $draftDate,
-          in: limits.lowerBound.date(in: calendar)...limits.upperBound.date(in: calendar),
+          in: limits.lowerBound.date(in: calendar.timeZone)...limits.upperBound.date(in: calendar.timeZone),
           displayedComponents: .date)
       })
   }

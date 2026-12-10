@@ -1,12 +1,10 @@
-import Core
 import Foundation
 import Testing
 
-@Suite struct UsualBedtimeTests {
-  private let amsterdam = TimeZone(identifier: "Europe/Amsterdam")!
-  private let child = UUID()
+@testable import Core
 
-  // MARK: Usual bedtime and wake-up time
+@Suite struct UsualBedtimeTests {
+  private let child = UUID()
 
   /// Review focus 2.
   @Test func bedtimesAcrossMidnightGiveABedtimeAfterMidnight() {
@@ -68,16 +66,6 @@ import Testing
     #expect(usual.wakeUp == TimeOfDay(hour: 12, minute: 30))
   }
 
-  @Test(arguments: [
-    (TimeOfDay(hour: 19, minute: 47, second: 30), TimeOfDay(hour: 19, minute: 50)),
-    (TimeOfDay(hour: 19, minute: 47, second: 29), TimeOfDay(hour: 19, minute: 45)),
-    (TimeOfDay(hour: 23, minute: 57, second: 30), TimeOfDay(hour: 0, minute: 0)),
-    (TimeOfDay(hour: 6, minute: 30), TimeOfDay(hour: 6, minute: 30)),
-  ])
-  func roundingIsToTheNearest5MinutesHalfUp(time: TimeOfDay, rounded: TimeOfDay) {
-    #expect(time.roundedToFiveMinutes == rounded)
-  }
-
   @Test func theNightsOfAWeekAreTheNightsThatStartInItsSleepDays() {
     let week = Week(containing: SleepDay(named: day(2026, 11, 9)))
     let before = night("2026-11-01T19:00:00+01:00", "2026-11-02T06:00:00+01:00")
@@ -88,43 +76,24 @@ import Testing
     let last = night("2026-11-15T17:30:00+01:00", "2026-11-16T06:00:00+01:00")
     let after = night("2026-11-15T18:30:00+01:00", "2026-11-16T06:00:00+01:00")
     #expect(
-      UsualBedtime.nights(of: [before, first, nap, last, after], in: week, timeZone: amsterdam) == [first, last])
+      UsualBedtime.nights(of: [before, first, nap, last, after], during: week, in: amsterdam) == [first, last])
   }
 
-  // MARK: Start values on another sleep day
-
-  @Test func onAnEarlierSundayAt2010TheSleepIsOnTheEveningBefore() {
-    let values = SleepStartValues.on(
-      SleepDay(named: day(2026, 11, 8)), now: date("2026-11-15T20:10:00+01:00"), in: amsterdam)
-    #expect(values.fellAsleep == date("2026-11-07T19:10:00+01:00"))
-    #expect(values.wokeUp == date("2026-11-07T20:10:00+01:00"))
-    #expect(values.kind == .night)
+  /// Review focus 1.
+  @Test func bedtimesAcrossMidnightMoveAbout15Minutes() throws {
+    let nights = [
+      night("2026-11-02T23:40:00+01:00", "2026-11-03T07:00:00+01:00"),
+      night("2026-11-03T23:50:00+01:00", "2026-11-04T07:00:00+01:00"),
+      night("2026-11-05T00:20:00+01:00", "2026-11-05T07:00:00+01:00"),
+    ]
+    let spread = try #require(UsualBedtime.spread(of: nights, in: amsterdam))
+    #expect(abs(spread - (15 * 60 + 33.3)) < 1)
   }
 
-  @Test func at1830TheSleepEndsAtTheEndOfTheSleepDay() {
-    let values = SleepStartValues.on(
-      SleepDay(named: day(2026, 11, 8)), now: date("2026-11-15T18:30:00+01:00"), in: amsterdam)
-    #expect(values.fellAsleep == date("2026-11-08T17:00:00+01:00"))
-    #expect(values.wokeUp == date("2026-11-08T18:00:00+01:00"))
-    #expect(values.kind == .nap)
+  @Test func oneNightHasNoSpread() {
+    let night = night("2026-11-02T19:40:00+01:00", "2026-11-03T07:00:00+01:00")
+    #expect(UsualBedtime.spread(of: [night], in: amsterdam) == nil)
   }
-
-  @Test func inTheMorningTheSleepIsOnTheNamedDateRoundedDownTo5Minutes() {
-    let values = SleepStartValues.on(
-      SleepDay(named: day(2026, 11, 1)), now: date("2026-11-11T10:03:00+01:00"), in: amsterdam)
-    #expect(values.fellAsleep == date("2026-11-01T09:00:00+01:00"))
-    #expect(values.wokeUp == date("2026-11-01T10:00:00+01:00"))
-    #expect(values.kind == .nap)
-  }
-
-  @Test func at1900TheSleepIsOnTheEveningBefore() {
-    let values = SleepStartValues.on(
-      SleepDay(named: day(2026, 11, 8)), now: date("2026-11-15T19:00:00+01:00"), in: amsterdam)
-    #expect(values.fellAsleep == date("2026-11-07T18:00:00+01:00"))
-    #expect(values.wokeUp == date("2026-11-07T19:00:00+01:00"))
-  }
-
-  // MARK: Helpers
 
   private func night(_ start: String, _ end: String) -> Sleep {
     Sleep(id: UUID(), childID: child, start: date(start), end: date(end), kind: .night)

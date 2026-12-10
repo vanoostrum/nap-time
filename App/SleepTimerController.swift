@@ -34,7 +34,7 @@ final class SleepTimerController {
     else { return }
     let attributes = SleepTimerAttributes(
       childID: childID, childName: store.children[index].name, avatarColorIndex: index,
-      showsFrom: SleepTimerRule.start(for: sleep, now: Date(), timeZone: .current))
+      showsFrom: SleepTimerRule.start(for: sleep, now: Date(), in: .current))
     request(attributes, state: .init(sleepID: sleep.id, start: sleep.start, kind: sleep.kind))
   }
 
@@ -49,7 +49,7 @@ final class SleepTimerController {
         showsFrom: activity.attributes.showsFrom, isShowing: activity.activityState == .active)
     }
     let changes = SleepTimerRule.changes(
-      timers: snapshots, runningSleeps: store.sleeps.filter(\.isRunning), now: Date(), timeZone: .current)
+      timers: snapshots, runningSleeps: store.sleeps.filter(\.isRunning), now: Date(), in: .current)
     let isForeground = UIApplication.shared.applicationState == .active
     for change in changes {
       apply(change, to: timers, isForeground: isForeground)
@@ -84,7 +84,7 @@ final class SleepTimerController {
     do {
       if let showsFrom = attributes.showsFrom {
         let alert = AlertConfiguration(
-          title: "\(attributes.childName) is sleeping",
+          title: "\(ChildStatus.heading(name: attributes.childName, isSleeping: true))",
           body: "Timer since \(ClockTime.text(state.start, in: .current))",
           sound: .named(Self.silence))
         _ = try Activity.request(

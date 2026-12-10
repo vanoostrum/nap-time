@@ -155,7 +155,7 @@ struct ChartsView: View {
   private func statCards(_ stats: WeekStats) -> some View {
     let note =
       stats.hasSleep
-      ? UsualBedtime(nights: UsualBedtime.nights(of: sleeps, in: week, timeZone: timeZone), in: timeZone).note
+      ? UsualBedtime(nights: UsualBedtime.nights(of: sleeps, during: week, in: timeZone), in: timeZone).note
       : "no sleeps yet"
     return HStack(spacing: 10) {
       StatCard(label: "Average", value: stats.averageText, note: "range \(stats.range)")

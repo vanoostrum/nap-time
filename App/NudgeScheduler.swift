@@ -52,7 +52,7 @@ final class NudgeScheduler: NSObject {
       isPlanQueued = false
       guard let store else { return }
       let nudges = NudgeSchedule.nudges(
-        children: store.children, sleeps: store.sleeps, now: Date(), timeZone: .current)
+        children: store.children, sleeps: store.sleeps, now: Date(), in: .current)
       let pending = await Self.apply(nudges)
       Self.logger.info("Pending nudges: \(pending.joined(separator: ", "), privacy: .public)")
     }

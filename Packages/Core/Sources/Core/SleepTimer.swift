@@ -3,16 +3,16 @@ import Foundation
 /// One sleep timer on this phone, as the app reads it from a Live Activity that is pending or showing.
 public struct SleepTimerSnapshot: Equatable, Sendable {
   /// The id of the Live Activity.
-  public var id: String
-  public var childID: UUID
-  public var sleepID: UUID
+  var id: String
+  var childID: UUID
+  var sleepID: UUID
   /// The start of the sleep that the timer counts from.
-  public var start: Date
-  public var kind: SleepKind
+  var start: Date
+  var kind: SleepKind
   /// The scheduled start of the Live Activity, or `nil` for a timer that started at once.
-  public var showsFrom: Date?
+  var showsFrom: Date?
   /// True when the Live Activity shows, false while it waits for its scheduled start.
-  public var isShowing: Bool
+  var isShowing: Bool
 
   public init(
     id: String, childID: UUID, sleepID: UUID, start: Date, kind: SleepKind, showsFrom: Date?, isShowing: Bool
@@ -65,12 +65,12 @@ public enum SleepTimerRule {
   /// A nap shows now. A night shows from 04:00 on the wall clock of `timeZone`: on the same date for a night that
   /// starts from 00:00 to 03:59, on the next date for a night that starts from 12:00 to 23:59. A night that starts
   /// from 04:00 to 11:59 shows now. A scheduled date that is not after `now` gives now.
-  public static func start(for sleep: Sleep, now: Date, timeZone: TimeZone) -> Date? {
+  public static func start(for sleep: Sleep, now: Date, in timeZone: TimeZone) -> Date? {
     guard sleep.kind == .night else { return nil }
     let calendar = Calendar.gregorian(in: timeZone)
     let hour = calendar.component(.hour, from: sleep.start)
     guard hour < 4 || hour >= 12 else { return nil }
-    let date = BirthDate(sleep.start, in: calendar)
+    let date = CalendarDate(sleep.start, in: timeZone)
     let day = hour < 4 ? date : date.adding(days: 1)
     let parts = DateComponents(year: day.year, month: day.month, day: day.day, hour: 4)
     guard let scheduled = calendar.date(from: parts), scheduled > now else { return nil }
@@ -84,14 +84,10 @@ public enum SleepTimerRule {
   /// sleep that starts at or before the timer's start: the sleep that a merge keeps. With no such sleep it ends.
   /// A running sleep without a timer gets none: only the main button ("Sleep time" or "Nap time") asks for a timer.
   public static func changes(
-    timers: [SleepTimerSnapshot], runningSleeps: [Sleep], now: Date, timeZone: TimeZone
+    timers: [SleepTimerSnapshot], runningSleeps: [Sleep], now: Date, in timeZone: TimeZone
   ) -> [SleepTimerChange] {
     var changes: [SleepTimerChange] = []
-    var children: [UUID] = []
-    for timer in timers where !children.contains(timer.childID) {
-      children.append(timer.childID)
-    }
-    for child in children {
+    for child in timers.map(\.childID).uniqued() {
       let running = runningSleeps.filter { $0.childID == child && $0.isRunning }
       let childTimers = timers.filter { $0.childID == child }
       let withRunningID = childTimers.filter { timer in running.contains { $0.id == timer.sleepID } }
@@ -99,7 +95,7 @@ public enum SleepTimerRule {
       for timer in childTimers where timer.id != kept.id {
         changes.append(.end(id: timer.id))
       }
-      if let change = change(of: kept, running: running, now: now, timeZone: timeZone) {
+      if let change = change(of: kept, running: running, now: now, in: timeZone) {
         changes.append(change)
       }
     }
@@ -131,15 +127,13 @@ public enum SleepTimerRule {
   }
 
   private static func change(
-    of timer: SleepTimerSnapshot, running: [Sleep], now: Date, timeZone: TimeZone
+    of timer: SleepTimerSnapshot, running: [Sleep], now: Date, in timeZone: TimeZone
   ) -> SleepTimerChange? {
     let followed =
       running.first { $0.id == timer.sleepID }
-      ?? running.filter { $0.start <= timer.start }.min { a, b in
-        a.start != b.start ? a.start < b.start : a.id.uuidString < b.id.uuidString
-      }
+      ?? running.filter { $0.start <= timer.start }.min(by: Sleep.startsFirst)
     guard let sleep = followed else { return .end(id: timer.id) }
-    let showsFrom = start(for: sleep, now: now, timeZone: timeZone)
+    let showsFrom = start(for: sleep, now: now, in: timeZone)
     // A timer that shows already counts as now.
     let current = timer.isShowing ? nil : timer.showsFrom
     if showsFrom != current {
