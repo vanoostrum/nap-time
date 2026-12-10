@@ -11,7 +11,7 @@ struct NapTimeWidgetBundle: WidgetBundle {
 }
 
 /// The sleep timer on the Lock Screen and in the Dynamic Island.
-struct SleepTimerLiveActivity: Widget {
+private struct SleepTimerLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: SleepTimerAttributes.self) { context in
       SleepTimerCard(face: face(context)) { awake(context) }
