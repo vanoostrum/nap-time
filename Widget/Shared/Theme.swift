@@ -1,10 +1,9 @@
 import Core
 import SwiftUI
-import UIKit
 
 // Shared by the app, the widget extension, and `NapTimeUITests`, so the sleep timer looks the same in all three.
 
-/// The colours and fonts of style B "Storybook", from `design/gallery.css`.
+/// The colours of style B "Storybook", from `design/gallery.css`.
 enum Theme {
   static let daySkyTop = Color(hex: 0x6FBEFF)
   static let daySkyMid = Color(hex: 0xBFE3FF)
@@ -51,38 +50,5 @@ enum Theme {
   static func avatarColor(at index: Int, sky: SkyPhase = .day) -> Color {
     let colors = sky == .night ? avatarNightColors : avatarColors
     return colors[index % colors.count]
-  }
-}
-
-/// The static weights of Baloo 2 that the app bundles, made from `design/fonts/baloo2-latin.woff2`.
-enum Baloo: String {
-  case semiBold = "Baloo2-SemiBold"
-  case bold = "Baloo2-Bold"
-  case extraBold = "Baloo2-ExtraBold"
-}
-
-extension Font {
-  static func baloo(_ size: CGFloat, _ weight: Baloo = .semiBold) -> Font {
-    .custom(weight.rawValue, size: size)
-  }
-}
-
-extension Color {
-  init(hex: UInt32) {
-    self.init(
-      red: Double((hex >> 16) & 0xFF) / 255,
-      green: Double((hex >> 8) & 0xFF) / 255,
-      blue: Double(hex & 0xFF) / 255)
-  }
-}
-
-extension View {
-  /// Sets Baloo 2 and trims its extra leading, so one line at the default text size is as tall as CSS
-  /// `line-height` makes it in the gallery. Baloo 2's own line height is much taller, so without this the cards
-  /// and the day sheet grow taller than their gallery pages. Only the empty space above and below the glyphs
-  /// is trimmed, by a fixed amount: long text still wraps, and larger Dynamic Type sizes still grow.
-  func balooLine(_ size: CGFloat, _ weight: Baloo = .semiBold, lineHeight: CGFloat) -> some View {
-    let natural = UIFont(name: weight.rawValue, size: size)?.lineHeight ?? lineHeight
-    return font(.baloo(size, weight)).padding(.vertical, min(0, (lineHeight - natural) / 2))
   }
 }
