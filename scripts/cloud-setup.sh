@@ -4,6 +4,9 @@
 # into ~/.local/share/swift/<version>. scripts/verify.sh runs it when Swift is missing or wrong.
 # CI runs it too. Runs from any folder: it finds the checkout from its own path. Safe to run again.
 #
+# `scripts/cloud-setup.sh --check` prints the bin folder of the installed Swift and exits 0, or exits 1
+# when that Swift is not installed. It changes nothing.
+#
 # Test-only environment variables:
 #   SWIFT_KEYS_URL=<url>               replaces the URL of the swift.org signing keys.
 #   SWIFT_SETUP_STOP_BEFORE_MARKER=1   exits with an error just before the done marker.
@@ -19,6 +22,12 @@ install_dir="$swift_root/$version"
 # The marker is written only after every install step, so a stopped install never counts as done.
 marker="$install_dir/.done"
 keys_url="${SWIFT_KEYS_URL:-https://www.swift.org/keys/all-keys.asc}"
+
+if [ "${1:-}" = "--check" ]; then
+  [ -f "$marker" ] || exit 1
+  echo "$install_dir/usr/bin"
+  exit 0
+fi
 
 # Only Ubuntu 24.04 on x86_64 or aarch64: the cloud sessions and the Core (Linux) job.
 os_id="$(. /etc/os-release 2> /dev/null && echo "${ID:-}-${VERSION_ID:-}")" || os_id="unknown"

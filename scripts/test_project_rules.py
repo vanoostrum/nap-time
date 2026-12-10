@@ -5,8 +5,10 @@ Run: python3 -m unittest discover -s scripts -p 'test_*.py'
 
 import pathlib
 import re
-import subprocess
 import unittest
+
+import git_files
+import metric_report
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CRAFT_CONFIG = ROOT / ".claude" / "craft.md"
@@ -44,6 +46,7 @@ LESSON_SOURCE = re.compile(r"Source: lesson, https://github\.com/[\w.-]+/[\w.-]+
 BULLET_NAME = re.compile(r"^- \*\*(?P<name>.+?)\*\*")
 LINK = re.compile(r"\(\.\./CLAUDE\.md\?plain=1#L(?P<line>\d+)\)")
 CODE_PATH = re.compile(r"`([^`]+)`")
+ONE_CODE_PATH = re.compile(r"^`[^`]+`$")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 # A sentence this short is a phrase, not a copy.
 MIN_COPY_WORDS = 4
@@ -85,33 +88,27 @@ def bullets(text, heading):
     return [" ".join(("- " + chunk).split()) for chunk in re.split(r"^- ", body, flags=re.MULTILINE)[1:]]
 
 
-def stacks_paths():
-    row = next(line for line in CRAFT_CONFIG.read_text(encoding="utf-8").splitlines() if line.startswith("| Stacks |"))
-    pairs = row.split("|")[2].split(",")
-    return [re.fullmatch(r"\s*`(.+?)` → `(.+?)`\s*", pair).groups() for pair in pairs]
-
-
 def tracked(pattern):
-    return subprocess.run(["git", "ls-files", "--", pattern], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split()
+    return git_files.git(ROOT, "ls-files", "--", pattern).split()
 
 
 class StacksTests(unittest.TestCase):
     def test_stacks_maps_the_six_swift_folders_to_swift_ios(self):
-        self.assertEqual(stacks_paths(), [(path, "swift-ios") for path in STACK_PATHS])
+        self.assertEqual(metric_report.stack_paths(ROOT), tuple(STACK_PATHS))
 
     def test_each_stacks_path_exists(self):
-        for path, _ in stacks_paths():
+        for path in metric_report.stack_paths(ROOT):
             with self.subTest(path=path):
                 self.assertTrue((ROOT / path).is_dir())
 
     def test_every_tracked_swift_file_is_under_a_stacks_path(self):
-        paths = [path for path, _ in stacks_paths()]
-        outside = [name for name in tracked("*.swift") if not name.startswith(tuple(paths))]
+        paths = metric_report.stack_paths(ROOT)
+        outside = [name for name in tracked("*.swift") if not name.startswith(paths)]
         self.assertEqual(outside, [])
 
     def test_no_stacks_path_holds_a_python_file(self):
-        paths = [path for path, _ in stacks_paths()]
-        inside = [name for name in tracked("*.py") if name.startswith(tuple(paths))]
+        paths = metric_report.stack_paths(ROOT)
+        inside = [name for name in tracked("*.py") if name.startswith(paths)]
         self.assertEqual(inside, [])
 
 
@@ -148,7 +145,7 @@ class FormatTests(unittest.TestCase):
                         last = bullet.rsplit(" Source: ", 1)
                         self.assertEqual(len(last), 2, "no Source:")
                         is_lesson = LESSON_SOURCE.search(bullet)
-                        self.assertTrue(is_lesson or CODE_PATH.fullmatch(last[1].split(", ")[0]))
+                        self.assertTrue(is_lesson or ONE_CODE_PATH.match(last[1].split(", ")[0]))
 
     def test_each_source_path_exists(self):
         for heading in RULE_SECTIONS:

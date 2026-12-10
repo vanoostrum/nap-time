@@ -15,46 +15,25 @@ import subprocess
 import sys
 import tempfile
 
-bundle, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-out.mkdir(parents=True, exist_ok=True)
+# Xcode adds a suffix such as `_0_<UUID>` to the name that the test gave.
+ATTACHMENT_NAME = re.compile(r"^(?P<entry>[a-z0-9-]+?)(?:\.png)?(?:_\d+_[0-9A-Fa-f-]+)?\.png$")
 
-if not bundle.exists():
-    print(f"No result bundle at {bundle}", file=sys.stderr)
-    sys.exit(0)
 
-with tempfile.TemporaryDirectory() as tmp:
-    subprocess.run(
-        ["xcrun", "xcresulttool", "export", "attachments", "--path", str(bundle), "--output-path", tmp],
-        check=True,
-    )
-    manifest = json.loads((pathlib.Path(tmp) / "manifest.json").read_text())
-    # The attachment of the last attempt wins: the highest repetition, then the latest time.
+def choose_attachments(manifest):
+    """Return {entry point: attachment} from the manifest of `xcresulttool export attachments`.
+
+    The attachment of the last attempt wins: the highest repetition, then the latest time.
+    """
     chosen = {}
     for test in manifest:
         for attachment in test.get("attachments", []):
-            name = attachment.get("suggestedHumanReadableName", "")
-            # Xcode adds a suffix such as `_0_<UUID>` to the name that the test gave.
-            match = re.match(r"^(?P<entry>[a-z0-9-]+?)(?:\.png)?(?:_\d+_[0-9A-Fa-f-]+)?\.png$", name)
+            match = ATTACHMENT_NAME.match(attachment.get("suggestedHumanReadableName", ""))
             if not match:
                 continue
             order = (attachment.get("repetitionNumber") or 0, attachment.get("timestamp") or 0)
             if match["entry"] not in chosen or order > chosen[match["entry"]][0]:
-                chosen[match["entry"]] = (order, name, attachment["exportedFileName"])
-    for entry, (order, name, exported) in sorted(chosen.items()):
-        target = out / f"{entry}.png"
-        shutil.copyfile(pathlib.Path(tmp) / exported, target)
-        print(f"{name} (repetition {order[0]}) -> {target.name}")
-
-
-def xcresult(*args):
-    return json.loads(
-        subprocess.run(
-            ["xcrun", "xcresulttool", "get", "test-results", *args, "--path", str(bundle), "--compact"],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
-    )
+                chosen[match["entry"]] = (order, attachment)
+    return {entry: attachment for entry, (order, attachment) in chosen.items()}
 
 
 def test_cases(nodes):
@@ -72,24 +51,71 @@ def attempt_results(case):
     return runs or [case.get("result")]
 
 
-data = xcresult("summary")
-failed, retried = set(), set()
-cases = list(test_cases(xcresult("tests").get("testNodes", [])))
-if not cases:
-    # No test tree, for example after a crash before the first test: use the failures of the summary.
-    failed = {f.get("testName", "?") for f in data.get("testFailures", [])}
-for case in cases:
-    name = case.get("nodeIdentifier") or case.get("name", "?")
-    results = attempt_results(case)
-    if len(results) > 1:
-        print(f"{name}: {case.get('result')}, attempts: {', '.join(map(str, results))}")
-    if all(r == "Failed" for r in results):
-        failed.add(name)
-    elif "Failed" in results:
-        retried.add(name)
-        print(f"::warning title=Retried UI test::{name} failed, then passed on its retry ({', '.join(results)})")
-(out / "test-summary.json").write_text(
-    json.dumps({"result": data.get("result"), "failedTests": sorted(failed), "retriedTests": sorted(retried)}, indent=2)
-    + "\n"
-)
-print(f"result: {data.get('result')}, failed tests: {sorted(failed)}, retried tests: {sorted(retried)}")
+def summarize(summary, test_nodes):
+    """Return (the content of test-summary.json, the lines to print), from the summary and the test tree.
+
+    A test that failed on every attempt is in `failedTests`. A test that failed and then passed on a retry is
+    in `retriedTests`, with a GitHub warning line.
+    """
+    failed, retried, lines = set(), set(), []
+    cases = list(test_cases(test_nodes))
+    if not cases:
+        # No test tree, for example after a crash before the first test: use the failures of the summary.
+        failed = {f.get("testName", "?") for f in summary.get("testFailures", [])}
+    for case in cases:
+        name = case.get("nodeIdentifier") or case.get("name", "?")
+        results = attempt_results(case)
+        if len(results) > 1:
+            lines.append(f"{name}: {case.get('result')}, attempts: {', '.join(map(str, results))}")
+        if all(r == "Failed" for r in results):
+            failed.add(name)
+        elif "Failed" in results:
+            retried.add(name)
+            lines.append(f"::warning title=Retried UI test::{name} failed, then passed on its retry ({', '.join(results)})")
+    result = {"result": summary.get("result"), "failedTests": sorted(failed), "retriedTests": sorted(retried)}
+    lines.append(f"result: {result['result']}, failed tests: {result['failedTests']}, retried tests: {result['retriedTests']}")
+    return result, lines
+
+
+def xcresult(bundle, *args):
+    return json.loads(
+        subprocess.run(
+            ["xcrun", "xcresulttool", "get", "test-results", *args, "--path", str(bundle), "--compact"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+    )
+
+
+def export_screenshots(bundle, out):
+    """Copy the chosen PNG of each entry point from the bundle to out/<entry point>.png."""
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(
+            ["xcrun", "xcresulttool", "export", "attachments", "--path", str(bundle), "--output-path", tmp],
+            check=True,
+        )
+        manifest = json.loads((pathlib.Path(tmp) / "manifest.json").read_text())
+        for entry, attachment in sorted(choose_attachments(manifest).items()):
+            target = out / f"{entry}.png"
+            shutil.copyfile(pathlib.Path(tmp) / attachment["exportedFileName"], target)
+            repetition = attachment.get("repetitionNumber") or 0
+            print(f"{attachment['suggestedHumanReadableName']} (repetition {repetition}) -> {target.name}")
+
+
+def main(argv):
+    bundle, out = pathlib.Path(argv[0]), pathlib.Path(argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    if not bundle.exists():
+        print(f"No result bundle at {bundle}", file=sys.stderr)
+        return 0
+    export_screenshots(bundle, out)
+    result, lines = summarize(xcresult(bundle, "summary"), xcresult(bundle, "tests").get("testNodes", []))
+    (out / "test-summary.json").write_text(json.dumps(result, indent=2) + "\n")
+    for line in lines:
+        print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -17,6 +17,7 @@ import tempfile
 import textwrap
 import unittest
 
+import git_files
 import metric_report
 from metric_report import main
 
@@ -80,9 +81,8 @@ LIB_TESTS = textwrap.dedent(
 
 
 def tools_found():
-    swiftlint = pathlib.Path.home() / ".local/share/swiftlint" / metric_report.version_file(".swiftlint-version")
     path = metric_report.tool_env()["PATH"]
-    return (swiftlint / "swiftlint").is_file() and shutil.which("swift", path=path) is not None
+    return metric_report.swiftlint_path().is_file() and shutil.which("swift", path=path) is not None
 
 
 # In CI the tools must be there, so a missing tool fails the case instead of skipping it.
@@ -91,13 +91,7 @@ needs_swift = unittest.skipUnless(os.environ.get("CI") or tools_found(), "needs 
 
 def git(cwd, *args):
     """Run git in cwd with a test identity, and return its output."""
-    return subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-        cwd=cwd,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
+    return git_files.git(cwd, "-c", "user.name=t", "-c", "user.email=t@example.com", *args)
 
 
 class Repo:
@@ -453,7 +447,7 @@ class Origin:
     def __init__(self, repo):
         self.repo = repo
         self.path = repo.root.parent / f"{repo.root.name}-origin.git"
-        subprocess.run(["git", "init", "-q", "--bare", str(self.path)], check=True)
+        git_files.git(repo.root.parent, "init", "-q", "--bare", str(self.path))
         repo.git("remote", "add", "origin", str(self.path))
 
     def publish(self, branch, files):

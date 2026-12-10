@@ -1,4 +1,4 @@
-"""Tests for the Swift declaration scanner of metric_report.py: the names and spans of functions.
+"""Tests for the Swift declaration scanner of swift_names.py: the names and spans of functions.
 
 The names have many input combinations, and each end-to-end case of the report costs two Swift builds,
 so the scanner has its own tests. Run: python3 -m unittest discover -s scripts -p 'test_*.py'
@@ -7,7 +7,7 @@ so the scanner has its own tests. Run: python3 -m unittest discover -s scripts -
 import textwrap
 import unittest
 
-from metric_report import functions_of
+from swift_names import functions_of
 
 
 def scan(source):

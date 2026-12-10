@@ -16,31 +16,15 @@ import io
 import json
 import pathlib
 import re
-import subprocess
 import sys
 import time
 import zipfile
 
-REPO = "vanoostrum/nap-time"
+from github import REPO, NotFound, gh, pull_head
+
 CHECK = "Screenshots"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / ".claude/skills/drive-app/SKILL.md"
-
-
-def gh(path, raw=False):
-    """Calls `gh api`, with up to 3 tries for a network error or a 5xx answer."""
-    args = ["gh", "api", path]
-    if raw:
-        args[2:2] = ["-H", "Accept: application/vnd.github.raw"]
-    for attempt in range(3):
-        result = subprocess.run(args, capture_output=True)
-        error = result.stderr.decode(errors="replace").strip()
-        if result.returncode == 0 or not re.search(r"HTTP 5\d\d|timeout|connection", error, re.IGNORECASE):
-            break
-        time.sleep(5 * (attempt + 1))
-    if result.returncode != 0:
-        raise RuntimeError(f"gh api {path}: {error}")
-    return result.stdout if raw else json.loads(result.stdout)
 
 
 def expected_entry_points():
@@ -54,15 +38,7 @@ def find_commit(args):
     if args.sha:
         branches = gh(f"repos/{REPO}/commits/{args.sha}/pulls")
         return args.sha, (branches[0]["head"]["ref"] if branches else "main")
-    if args.pr:
-        pr = gh(f"repos/{REPO}/pulls/{args.pr}")
-    else:
-        branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
-        pulls = gh(f"repos/{REPO}/pulls?head={REPO.split('/')[0]}:{branch}&state=open")
-        if not pulls:
-            sys.exit(f"FAIL: no open PR for branch {branch}. Pass --sha or --pr.")
-        pr = pulls[0]
-    return pr["head"]["sha"], pr["head"]["ref"]
+    return pull_head(args.pr)
 
 
 def wait_for_run(sha, minutes):
@@ -98,21 +74,29 @@ def from_branch(sha, branch):
     ref = f"screenshots/{branch}"
     try:
         listing = gh(f"repos/{REPO}/contents/{sha}?ref={ref}")
-    except RuntimeError:
+    except NotFound:
         return {}, f"branch {ref}"
     files = {item["name"]: gh(f"repos/{REPO}/contents/{sha}/{item['name']}?ref={ref}", raw=True) for item in listing}
     return files, f"branch {ref}"
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--sha")
     parser.add_argument("--pr", type=int)
     parser.add_argument("--out")
     parser.add_argument("--timeout", type=int, default=30, help="minutes")
     parser.add_argument("--entry-points", help="comma-separated; default: the list in the drive-app skill")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    try:
+        return collect(args)
+    except RuntimeError as error:
+        print(f"FAIL: {error}")
+        return 1
 
+
+def collect(args):
+    """Wait for the Screenshots run, save its files, and check every entry point. Returns the exit code."""
     entry_points = args.entry_points.split(",") if args.entry_points else expected_entry_points()
     sha, branch = find_commit(args)
     out = pathlib.Path(args.out or ROOT / "build/evidence" / sha)
