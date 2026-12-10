@@ -132,7 +132,7 @@ public struct ChildStatus: Equatable, Sendable {
   }
 
   /// "Mila is sleeping" or "Mila is awake".
-  public func heading(name: String) -> String {
+  public static func heading(name: String, isSleeping: Bool) -> String {
     "\(name) is \(isSleeping ? "sleeping" : "awake")"
   }
 }

@@ -139,7 +139,7 @@ import Testing
     #expect(status.isSleeping)
     #expect(status.sky == .sunset)
     #expect(status.line == "2 h 14 m · since 19:42")
-    #expect(status.heading(name: "Mila") == "Mila is sleeping")
+    #expect(ChildStatus.heading(name: "Mila", isSleeping: status.isSleeping) == "Mila is sleeping")
   }
 
   @Test func aRunningNapShowsTheDaySky() {
@@ -162,7 +162,7 @@ import Testing
     #expect(!awake.isSleeping)
     #expect(awake.sky == .day)
     #expect(awake.line == "since 06:55 · 11 h 10 m slept today")
-    #expect(awake.heading(name: "Mila") == "Mila is awake")
+    #expect(ChildStatus.heading(name: "Mila", isSleeping: awake.isSleeping) == "Mila is awake")
 
     let older = ChildStatus(sleeps: [lastNight], now: date("2026-06-22T07:00:00+02:00"), in: amsterdam)
     #expect(older.line == "0 m slept today")

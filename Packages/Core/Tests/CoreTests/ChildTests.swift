@@ -24,6 +24,11 @@ import Testing
     #expect(child("mila").initial == "M")
   }
 
+  @Test func anEmptyNameHasAnEmptyInitial() {
+    #expect(ChildName.initial(of: "noah") == "N")
+    #expect(ChildName.initial(of: "") == "")
+  }
+
   @Test func selectedChildIsTheSavedChildWhenItExists() {
     let mila = child("Mila")
     let noah = child("Noah")

@@ -16,9 +16,9 @@ struct SleepTimerFace {
   /// A fixed time that the timer shows, for the UI tests. `nil` counts live.
   var pauseTime: Date?
 
-  var heading: String { "\(name) is sleeping" }
+  var heading: String { ChildStatus.heading(name: name, isSleeping: true) }
   var since: String { "since \(ClockTime.text(start, in: timeZone))" }
-  var initial: String { name.first.map { String($0).uppercased() } ?? "" }
+  var initial: String { ChildName.initial(of: name) }
   var isNight: Bool { kind == .night }
 
   /// "8:28:14" from 1 hour, "45:12" under 1 hour, counting up from the start.

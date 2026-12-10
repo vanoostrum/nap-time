@@ -141,7 +141,7 @@ import Testing
     let childID = UUID()
     let sleeps = seedSleeps(seed, childIDs: [0: childID])
     let status = ChildStatus(sleeps: sleeps, now: date(now), in: amsterdam)
-    #expect(status.heading(name: "Mila") == heading)
+    #expect(ChildStatus.heading(name: "Mila", isSleeping: status.isSleeping) == heading)
     #expect(status.line == line)
     #expect(status.sky == sky)
   }

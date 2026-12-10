@@ -16,7 +16,7 @@ public struct Child: Identifiable, Hashable, Sendable {
   }
 
   /// The first letter of the name, for the avatar of a child without a photo.
-  public var initial: String { name.first.map { String($0).uppercased() } ?? "" }
+  public var initial: String { ChildName.initial(of: name) }
 }
 
 /// The rule for a child's name.
@@ -28,6 +28,11 @@ public enum ChildName {
     let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !name.isEmpty, name.count <= maxLength else { return nil }
     return name
+  }
+
+  /// The first letter of `name`, upper-case, for an avatar without a photo. Empty for an empty name.
+  public static func initial(of name: String) -> String {
+    name.first.map { String($0).uppercased() } ?? ""
   }
 }
 

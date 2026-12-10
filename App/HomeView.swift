@@ -129,7 +129,7 @@ struct HomeView: View {
         .accessibilityLabel("\(child.name)'s photo")
       // Baloo's line height is taller than the gallery's 1.05, so pull the status line up.
       VStack(spacing: -6) {
-        Text(status?.heading(name: child.name) ?? "\(child.name) is awake")
+        Text(ChildStatus.heading(name: child.name, isSleeping: status?.isSleeping ?? false))
           .font(.baloo(40, .extraBold))
           .foregroundStyle(colors.heading)
           .multilineTextAlignment(.center)
