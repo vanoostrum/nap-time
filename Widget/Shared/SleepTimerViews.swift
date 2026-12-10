@@ -19,7 +19,7 @@ struct SleepTimerFace {
   var heading: String { ChildStatus.heading(name: name, isSleeping: true) }
   var since: String { "since \(ClockTime.text(start, in: timeZone))" }
   var initial: String { ChildName.initial(of: name) }
-  var isNight: Bool { kind == .night }
+  var colors: SleepTimerColors { SleepTimerColors(kind, avatarColorIndex: avatarColorIndex) }
 
   /// "8:28:14" from 1 hour, "45:12" under 1 hour, counting up from the start.
   var timer: Text {
@@ -65,15 +65,10 @@ struct SleepTimerColors {
 /// The card on the Lock Screen: the avatar, "Mila is sleeping", the timer, "since 19:42", and "Awake".
 struct SleepTimerCard<Awake: View>: View {
   let face: SleepTimerFace
-  let awake: Awake
-
-  init(_ face: SleepTimerFace, @ViewBuilder awake: () -> Awake) {
-    self.face = face
-    self.awake = awake()
-  }
+  @ViewBuilder let awake: Awake
 
   var body: some View {
-    let colors = SleepTimerColors(face.kind, avatarColorIndex: face.avatarColorIndex)
+    let colors = face.colors
     HStack(spacing: 14) {
       SleepTimerAvatar(face: face, size: 52, letterSize: 22)
       VStack(alignment: .leading, spacing: 0) {
@@ -97,13 +92,13 @@ struct SleepTimerCard<Awake: View>: View {
 }
 
 /// The child's initial on the child's colour, with a ring.
-struct SleepTimerAvatar: View {
+private struct SleepTimerAvatar: View {
   let face: SleepTimerFace
   let size: CGFloat
   let letterSize: CGFloat
 
   var body: some View {
-    let colors = SleepTimerColors(face.kind, avatarColorIndex: face.avatarColorIndex)
+    let colors = face.colors
     Text(face.initial)
       .font(.baloo(letterSize, .extraBold))
       .foregroundStyle(colors.avatarInk)
@@ -115,7 +110,7 @@ struct SleepTimerAvatar: View {
 }
 
 /// The "Awake" pill: gold on a night, navy on a nap.
-struct SleepTimerAwakeStyle: ButtonStyle {
+private struct SleepTimerAwakeStyle: ButtonStyle {
   let colors: SleepTimerColors
   let height: CGFloat
   let padding: CGFloat
@@ -158,7 +153,7 @@ struct SleepTimerIslandTimer: View {
       .font(.baloo(17, .extraBold))
       .monospacedDigit()
       .multilineTextAlignment(.trailing)
-      .foregroundStyle(SleepTimerColors(face.kind, avatarColorIndex: face.avatarColorIndex).islandTimer)
+      .foregroundStyle(face.colors.islandTimer)
       .frame(maxWidth: 80, alignment: .trailing)
   }
 }
@@ -166,15 +161,10 @@ struct SleepTimerIslandTimer: View {
 /// The expanded Dynamic Island: the avatar, "Mila is sleeping", the timer, "since 19:42", and "Awake".
 struct SleepTimerExpanded<Awake: View>: View {
   let face: SleepTimerFace
-  let awake: Awake
-
-  init(_ face: SleepTimerFace, @ViewBuilder awake: () -> Awake) {
-    self.face = face
-    self.awake = awake()
-  }
+  @ViewBuilder let awake: Awake
 
   var body: some View {
-    let colors = SleepTimerColors(face.kind, avatarColorIndex: face.avatarColorIndex)
+    let colors = face.colors
     VStack(spacing: 12) {
       HStack(spacing: 12) {
         SleepTimerAvatar(face: face, size: 44, letterSize: 20)

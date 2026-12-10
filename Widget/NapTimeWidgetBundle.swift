@@ -14,14 +14,14 @@ struct NapTimeWidgetBundle: WidgetBundle {
 struct SleepTimerLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: SleepTimerAttributes.self) { context in
-      SleepTimerCard(face(context)) { awake(context) }
+      SleepTimerCard(face: face(context)) { awake(context) }
         .activityBackgroundTint(SleepTimerColors(context.state.kind, avatarColorIndex: 0).card)
         .activitySystemActionForegroundColor(SleepTimerColors(context.state.kind, avatarColorIndex: 0).ink)
     } dynamicIsland: { context in
       let face = face(context)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.bottom) {
-          SleepTimerExpanded(face) { awake(context) }
+          SleepTimerExpanded(face: face) { awake(context) }
         }
       } compactLeading: {
         SleepTimerIcon(kind: face.kind)
