@@ -19,6 +19,7 @@ struct SleepTimerFace {
   var heading: String { ChildStatus.heading(name: name, isSleeping: true) }
   var since: String { "since \(ClockTime.text(start, in: timeZone))" }
   var initial: String { ChildName.initial(of: name) }
+  var colors: SleepTimerColors { SleepTimerColors(kind, avatarColorIndex: avatarColorIndex) }
 
   /// "8:28:14" from 1 hour, "45:12" under 1 hour, counting up from the start.
   var timer: Text {
@@ -72,7 +73,7 @@ struct SleepTimerCard<Awake: View>: View {
   }
 
   var body: some View {
-    let colors = SleepTimerColors(face.kind, avatarColorIndex: face.avatarColorIndex)
+    let colors = face.colors
     HStack(spacing: 14) {
       SleepTimerAvatar(face: face, size: 52, letterSize: 22)
       VStack(alignment: .leading, spacing: 0) {
@@ -102,7 +103,7 @@ struct SleepTimerAvatar: View {
   let letterSize: CGFloat
 
   var body: some View {
-    let colors = SleepTimerColors(face.kind, avatarColorIndex: face.avatarColorIndex)
+    let colors = face.colors
     Text(face.initial)
       .font(.baloo(letterSize, .extraBold))
       .foregroundStyle(colors.avatarInk)
@@ -157,7 +158,7 @@ struct SleepTimerIslandTimer: View {
       .font(.baloo(17, .extraBold))
       .monospacedDigit()
       .multilineTextAlignment(.trailing)
-      .foregroundStyle(SleepTimerColors(face.kind, avatarColorIndex: face.avatarColorIndex).islandTimer)
+      .foregroundStyle(face.colors.islandTimer)
       .frame(maxWidth: 80, alignment: .trailing)
   }
 }
@@ -173,7 +174,7 @@ struct SleepTimerExpanded<Awake: View>: View {
   }
 
   var body: some View {
-    let colors = SleepTimerColors(face.kind, avatarColorIndex: face.avatarColorIndex)
+    let colors = face.colors
     VStack(spacing: 12) {
       HStack(spacing: 12) {
         SleepTimerAvatar(face: face, size: 44, letterSize: 20)
