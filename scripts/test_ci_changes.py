@@ -34,7 +34,7 @@ class DecideTests(unittest.TestCase):
 
     def test_the_scripts_that_the_job_runs_run(self):
         for path in ["scripts/ci-select-xcode.sh", "scripts/export-screenshots.py", "scripts/ci_changes.py",
-                     "scripts/install-xcodegen.sh", ".xcodegen-version"]:
+                     "scripts/install-xcodegen.sh", "scripts/fetch-checked.sh", ".xcodegen-version"]:
             with self.subTest(path=path):
                 self.assertEqual(decide(PR, [path]), "run")
 

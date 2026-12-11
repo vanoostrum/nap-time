@@ -1,9 +1,9 @@
 #!/bin/bash
 # Installs the XcodeGen release in .xcodegen-version into ~/.local/share/xcodegen/<version>, and checks its SHA-256.
 # CI and Release only. Theo's Mac installs XcodeGen with brew (CLAUDE.md).
-# It downloads the release asset xcodegen.zip from GitHub, checks its SHA-256, and unpacks it with its share/
-# folder of setting presets, which xcodegen finds next to its bin/ folder. Runs from any folder. Safe to run again:
-# it does nothing when the version is already installed.
+# It downloads the release asset xcodegen.zip from GitHub, checks its SHA-256 with scripts/fetch-checked.sh, and
+# unpacks it with its share/ folder of setting presets, which xcodegen finds next to its bin/ folder.
+# Runs from any folder. Safe to run again: it does nothing when the version is already installed.
 #
 # `scripts/install-xcodegen.sh --check` prints the bin folder of the installed XcodeGen and exits 0, or exits 1
 # when that version is not installed. It changes nothing.
@@ -44,19 +44,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 echo "install-xcodegen: downloading xcodegen.zip of XcodeGen $version"
-if ! curl -fsSL --retry 3 -o "$work/xcodegen.zip" "$url"; then
-  echo "install-xcodegen: download of $url failed" >&2
-  exit 1
-fi
-if command -v sha256sum > /dev/null; then
-  actual="$(sha256sum "$work/xcodegen.zip" | cut -d' ' -f1)"
-else
-  actual="$(shasum -a 256 "$work/xcodegen.zip" | cut -d' ' -f1)"
-fi
-if [ "$actual" != "$sha" ]; then
-  echo "install-xcodegen: SHA-256 of xcodegen.zip is $actual, expected $sha" >&2
-  exit 1
-fi
+bash "$repo_dir/scripts/fetch-checked.sh" install-xcodegen "$url" "$sha" "$work/xcodegen.zip"
 
 unzip -q "$work/xcodegen.zip" -d "$work/unpacked"
 if [ ! -x "$work/unpacked/xcodegen/bin/xcodegen" ] || [ ! -d "$work/unpacked/xcodegen/share/xcodegen" ]; then

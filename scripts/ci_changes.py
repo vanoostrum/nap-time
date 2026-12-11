@@ -23,6 +23,7 @@ JOB_SCRIPTS = {
     "scripts/push_coverage.py",
     "scripts/git_files.py",
     "scripts/install-xcodegen.sh",
+    "scripts/fetch-checked.sh",
 }
 
 
