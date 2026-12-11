@@ -23,8 +23,8 @@ It runs from any folder. It runs, in order, and stops at the first failed step:
 3. `Lint`: `swift format lint --strict --recursive .`. To fix the format, run `swift format -i --recursive <paths>`.
 4. `Build Core`: `swift build --package-path Packages/Core`.
 5. `Test Core`: `swift test --package-path Packages/Core`.
-6. `Test the scripts`: `python3 -m unittest discover -s scripts -p 'test_*.py'`. It runs the tests of the scripts in `scripts/`. `Core (Linux)` runs the same step.
-7. `Metric report`: runs `python3 scripts/metric_report.py`. It prints the PR form against `origin/main`. `--codebase` prints the codebase form, which `craft:review scope=codebase` asks for: after `scripts/verify.sh` has installed the tools, run `python3 scripts/metric_report.py --codebase` from any shell. A tool that cannot run gives a `Not measured:` line, not a failure. Before CI has run, the report has a `Not measured: crap` line when the PR touches App, Store, or Widget code.
+6. `Test the scripts`: `python3 -m unittest discover -s scripts -p 'test_*.py'`. It runs the tests of the scripts in `scripts/`. `Core (Linux)` runs `scripts/verify.sh --no-report`, so it runs steps 0 to 6 too.
+7. `Metric report`: runs `python3 scripts/metric_report.py`. It prints the PR form against `origin/main`. `--codebase` prints the codebase form, which `craft:review scope=codebase` asks for: after `scripts/verify.sh` has installed the tools, run `python3 scripts/metric_report.py --codebase` from any shell. A tool that cannot run gives a `Not measured:` line, not a failure. Before CI has run, the report has a `Not measured: crap` line when the PR touches App, Store, or Widget code. `scripts/verify.sh --no-report` skips this step. CI uses it, because the `Metrics` job prints the report.
 
 It ends with `verify: PASS`, or with `verify: FAIL at step '<step>'` after that step's output.
 

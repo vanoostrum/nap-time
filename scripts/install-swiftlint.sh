@@ -2,7 +2,8 @@
 # Installs the SwiftLint release binary at the version in .swiftlint-version into
 # ~/.local/share/swiftlint/<version>, where scripts/metric_report.py and its tests find it.
 # SwiftLint runs only for the metric report, not as a lint step (swift-ios profile).
-# It downloads the release asset for this platform from GitHub, checks its SHA-256, and unpacks it.
+# It downloads the release asset for this platform from GitHub, checks its SHA-256 with
+# scripts/fetch-checked.sh, and unpacks it.
 # Runs on Linux x86_64, Linux aarch64, and macOS. Runs from any folder. Safe to run again: it does
 # nothing when the version is already installed.
 set -euo pipefail
@@ -37,16 +38,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 echo "install-swiftlint: downloading $asset of SwiftLint $version"
-curl -fsSL --retry 3 -o "$work/$asset" "https://github.com/realm/SwiftLint/releases/download/$version/$asset"
-if command -v sha256sum > /dev/null; then
-  actual="$(sha256sum "$work/$asset" | cut -d' ' -f1)"
-else
-  actual="$(shasum -a 256 "$work/$asset" | cut -d' ' -f1)"
-fi
-if [ "$actual" != "$sha" ]; then
-  echo "install-swiftlint: SHA-256 of $asset is $actual, expected $sha" >&2
-  exit 1
-fi
+bash "$repo_dir/scripts/fetch-checked.sh" install-swiftlint \
+  "https://github.com/realm/SwiftLint/releases/download/$version/$asset" "$sha" "$work/$asset"
 
 unzip -q "$work/$asset" -d "$work/unpacked"
 binary="$(find "$work/unpacked" -type f -name swiftlint | head -n 1)"

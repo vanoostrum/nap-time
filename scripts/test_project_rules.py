@@ -23,6 +23,8 @@ RULE_SECTIONS = {
         "Test mode is the same on every run.",
         "A screenshot per entry point.",
         "Keep the Screenshots skip list true.",
+        "CI pins its actions and tools.",
+        "One installer for pinned release tools.",
         "Python scripts use the standard library.",
         "One git helper for scripts.",
     ],

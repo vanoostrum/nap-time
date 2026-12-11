@@ -33,7 +33,8 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(decide(PR, ["GLOSSARY.md", "docs/adr/0008-x.md", "design/pages/a.html"]), "skip")
 
     def test_the_scripts_that_the_job_runs_run(self):
-        for path in ["scripts/ci-select-xcode.sh", "scripts/export-screenshots.py", "scripts/ci_changes.py"]:
+        for path in ["scripts/ci-select-xcode.sh", "scripts/export-screenshots.py", "scripts/ci_changes.py",
+                     "scripts/install-xcodegen.sh", "scripts/fetch-checked.sh", ".xcodegen-version"]:
             with self.subTest(path=path):
                 self.assertEqual(decide(PR, [path]), "run")
 

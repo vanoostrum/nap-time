@@ -1,0 +1,19 @@
+# Installs the Swift in .swift-version and puts it on PATH, for Core (Linux) and Metrics.
+name: Set up Swift
+description: Restores the Swift install from the cache, installs it when it is missing, and adds it to PATH.
+runs:
+  using: composite
+  steps:
+    - name: Cache Swift
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ~/.local/share/swift
+        # -v3: the install folder moved from swiftly to ~/.local/share/swift/<version> (CRAFT-58).
+        key: swift-${{ runner.os }}-${{ hashFiles('.swift-version') }}-v3
+    # The same script that installs Swift when a cloud agent runs scripts/verify.sh. After a cache hit it
+    # finds Swift installed and does nothing. `--check` prints the bin folder of that Swift.
+    - name: Install Swift from .swift-version
+      shell: bash
+      run: |
+        bash scripts/cloud-setup.sh
+        bash scripts/cloud-setup.sh --check >> "$GITHUB_PATH"

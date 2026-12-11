@@ -20,42 +20,21 @@ jobs:
     # 30, not 20: the metric report's tests build small Swift packages (CRAFT-118).
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - name: Cache Swift
-        uses: actions/cache@v4
-        with:
-          path: ~/.local/share/swift
-          # -v3: the install folder moved from swiftly to ~/.local/share/swift/<version> (CRAFT-58).
-          key: swift-${{ runner.os }}-${{ hashFiles('.swift-version') }}-v3
-      # The same script that installs Swift when a cloud agent runs scripts/verify.sh.
-      - name: Install Swift from .swift-version
-        run: |
-          bash scripts/cloud-setup.sh
-          echo "$HOME/.local/share/swift/$(tr -d '[:space:]' < .swift-version)/usr/bin" >> "$GITHUB_PATH"
-      # The install must leave the checkout unchanged (CRAFT-42).
-      - name: Check that the Swift install left the checkout clean
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup-swift
+      # The same steps as a cloud agent's verify. The metric report is the job Metrics.
+      - name: Verify
+        run: scripts/verify.sh --no-report
+      # Verify, and the Swift install in it, must leave the checkout unchanged (CRAFT-42).
+      - name: Check that verify left the checkout clean
         run: |
           changes="$(git status --porcelain)"
           if [ -n "$changes" ]; then
-            echo "The Swift install changed the checkout:"
+            echo "Verify changed the checkout:"
             echo "$changes"
             git diff
             exit 1
           fi
-      - name: Check the Swift version
-        run: swift --version | tee /dev/stderr | grep -F "Swift version $(cut -d. -f1,2 .swift-version)"
-      - name: Lint
-        run: swift format lint --strict --recursive .
-      - name: Build Core
-        run: swift build --package-path Packages/Core
-      - name: Test Core
-        run: swift test --package-path Packages/Core
-      # The metric report's tests run the real SwiftLint (CRAFT-118).
-      - name: Install SwiftLint
-        run: bash scripts/install-swiftlint.sh
-      # The tests of the scripts in scripts/. A wrong skip in ci_changes.py would drop every UI test (ADR 0003).
-      - name: Test the scripts
-        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_*.py'
 
   # Prints the metric report of the PR head for the build review. Not a required check (CRAFT-118).
   # Waits for Screenshots, so its report scores App, Store, and Widget with that run's coverage (ADR 0012).
@@ -68,17 +47,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-      - name: Cache Swift
-        uses: actions/cache@v4
-        with:
-          path: ~/.local/share/swift
-          key: swift-${{ runner.os }}-${{ hashFiles('.swift-version') }}-v3
-      - name: Install Swift from .swift-version
-        run: bash scripts/cloud-setup.sh
+      - uses: ./.github/actions/setup-swift
       - name: Install SwiftLint
         run: bash scripts/install-swiftlint.sh
       - name: Print the metric report
@@ -98,7 +71,7 @@ jobs:
     outputs:
       screenshots: ${{ steps.decide.outputs.screenshots }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
       # Exits 1 when git cannot give the changed paths. Then Screenshots runs.
@@ -115,13 +88,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
-      - name: Select Xcode and simulator
-        run: scripts/ci-select-xcode.sh >> "$GITHUB_ENV"
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate the Xcode project
-        run: xcodegen generate
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup-xcode
       - name: Test NapTimeStore
         run: |
           set -o pipefail
@@ -156,15 +124,10 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
-      - uses: actions/checkout@v5
-      - name: Select Xcode and simulator
-        run: scripts/ci-select-xcode.sh >> "$GITHUB_ENV"
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate the Xcode project
-        run: xcodegen generate
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup-xcode
       # The boot comes before the build and does not run beside it: in CRAFT-64 runs, xcodebuild stalled
-      # at its start until a booting simulator was ready, and the boot also slowed brew and the build.
+      # at its start until a booting simulator was ready, and the boot also slowed the setup and the build.
       # A fixed status bar, so home.png is the same on every run (ADR 0003).
       - name: Boot the simulator with a fixed status bar
         run: |
@@ -211,12 +174,14 @@ jobs:
         run: python3 scripts/export_coverage.py build/screenshots/coverage.json build/Screenshots.xcresult build/StoreTests.xcresult
       - name: Upload the screenshots artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: screenshots
           path: build/screenshots
           if-no-files-found: warn
       # The cloud agents cannot reach the artifact host, so the PNG files and `coverage.json` also go to a branch.
+      # After a failed export, build/screenshots is empty or missing: then the commit is empty, and drive-app
+      # names each missing PNG. Any other copy error fails the step.
       - name: Push the screenshots to screenshots/<branch>
         if: always() && github.event.pull_request.head.repo.fork != true
         env:
@@ -225,7 +190,11 @@ jobs:
           set -euo pipefail
           dir="$(mktemp -d)"
           mkdir -p "$dir/$HEAD_SHA"
-          cp build/screenshots/* "$dir/$HEAD_SHA/" 2>/dev/null || true
+          shopt -s nullglob
+          files=(build/screenshots/*)
+          if [ "${#files[@]}" -gt 0 ]; then
+            cp "${files[@]}" "$dir/$HEAD_SHA/"
+          fi
           cd "$dir"
           git init -q -b screenshots
           git add -A
