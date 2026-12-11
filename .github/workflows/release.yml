@@ -6,7 +6,7 @@ name: Release
 on:
   workflow_dispatch:
 
-# One release at a time. A second run waits, and is never cancelled.
+# One release at a time. A new run waits while another runs. GitHub keeps only the newest waiting run, and cancels an older waiting one.
 concurrency:
   group: release
   cancel-in-progress: false

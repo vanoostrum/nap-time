@@ -120,7 +120,10 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("write", blocks(self.release, 4)["permissions"])
         self.assertNotIn("write", self.top["permissions"])
 
-    def test_runs_queue_and_never_cancel(self):
+    def test_one_release_at_a_time_and_a_running_one_is_never_cancelled(self):
+        # GitHub keeps one waiting run per group, so the comment must not promise more (CRAFT-215).
+        comment = self.text.split("\nconcurrency:", 1)[0].rsplit("\n\n", 1)[1]
+        self.assertIn("GitHub keeps only the newest waiting run, and cancels an older waiting one.", comment)
         concurrency = self.top["concurrency"]
         self.assertIn("  group: release\n", concurrency)
         self.assertIn("  cancel-in-progress: false\n", concurrency)
