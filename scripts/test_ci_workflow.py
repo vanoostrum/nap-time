@@ -15,6 +15,7 @@ from test_release_workflow import blocks, index_of, steps
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
 SETUP_SWIFT = ROOT / ".github/actions/setup-swift/action.yml"
+SETUP_XCODE = ROOT / ".github/actions/setup-xcode/action.yml"
 VERIFY = ROOT / "scripts/verify.sh"
 SWIFT_CACHE_KEY = "swift-${{ runner.os }}-${{ hashFiles('.swift-version') }}"
 COVERAGE = "-enableCodeCoverage YES"
@@ -26,6 +27,7 @@ class CIWorkflowTests(unittest.TestCase):
         cls.text = WORKFLOW.read_text()
         jobs = blocks(blocks(cls.text, 0)["jobs"], 2)
         cls.core = jobs["core-linux"]
+        cls.app_ios = jobs["app-ios"]
         cls.metrics = jobs["metrics"]
         cls.screenshots = jobs["screenshots"]
         cls.steps = steps(cls.screenshots)
@@ -85,6 +87,13 @@ class CIWorkflowTests(unittest.TestCase):
                 self.assertNotIn(copied, self.text)
         self.assertNotIn("install-swiftlint.sh", self.core)
 
+    def test_app_ios_and_screenshots_set_up_xcode_with_the_shared_action_after_the_checkout(self):
+        for name, job in [("app-ios", self.app_ios), ("screenshots", self.screenshots)]:
+            with self.subTest(job=name):
+                s = steps(job)
+                self.assertIn("uses: actions/checkout@", s[0])
+                self.assertEqual(s[1].strip(), "- uses: ./.github/actions/setup-xcode")
+
     def test_metrics_sets_up_swift_with_the_shared_action(self):
         s = steps(self.metrics)
         self.assertEqual(s[1].strip(), "- uses: ./.github/actions/setup-swift")
@@ -136,6 +145,30 @@ class SetupSwiftActionTests(unittest.TestCase):
         self.assertIn("shell: bash\n", install)
         run = install.split("run: |\n", 1)[1]
         self.assertLess(run.index("bash scripts/cloud-setup.sh\n"), run.index('bash scripts/cloud-setup.sh --check >> "$GITHUB_PATH"'))
+
+
+class SetupXcodeActionTests(unittest.TestCase):
+    def test_it_selects_xcode_installs_the_pinned_xcodegen_then_generates_the_project(self):
+        select, install, generate = action_steps(SETUP_XCODE)
+        self.assertIn('run: scripts/ci-select-xcode.sh >> "$GITHUB_ENV"', select)
+        run = install.split("run: |\n", 1)[1]
+        self.assertLess(run.index("bash scripts/install-xcodegen.sh\n"),
+                        run.index('bash scripts/install-xcodegen.sh --check >> "$GITHUB_PATH"'))
+        self.assertIn("run: xcodegen generate", generate)
+        for step in (select, install, generate):
+            self.assertIn("shell: bash\n", step)
+
+    def test_the_xcode_setup_is_only_in_setup_xcode(self):
+        for text in ["ci-select-xcode.sh", "install-xcodegen.sh", "xcodegen generate"]:
+            with self.subTest(text=text):
+                holders = [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / ".github").rglob("*.yml"))
+                           if text in p.read_text()]
+                self.assertEqual(holders, [".github/actions/setup-xcode/action.yml"])
+
+    def test_no_brew_install_of_xcodegen(self):
+        for path in sorted((ROOT / ".github").rglob("*.yml")):
+            with self.subTest(path=path.name):
+                self.assertNotRegex(path.read_text(), r"brew install[^\n]*xcodegen")
 
 
 class VerifyScriptTests(unittest.TestCase):

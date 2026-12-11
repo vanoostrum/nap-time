@@ -86,8 +86,10 @@ class ReleaseWorkflowTests(unittest.TestCase):
 
     def test_release_uses_the_runner_and_xcode_of_app_ios(self):
         self.assertIn("    runs-on: macos-26\n", self.release)
-        self.assertIn("scripts/ci-select-xcode.sh", self.release)
-        self.assertIn("xcodegen generate", self.release)
+        s = steps(self.release)
+        # The action selects Xcode, installs the pinned XcodeGen, and generates the project, as in App (iOS).
+        self.assertEqual(s[1].strip(), "- uses: ./.github/actions/setup-xcode")
+        self.assertLess(1, index_of(s, "scripts/release-archive.sh"))
 
     def test_release_archives_checks_exports_checks_then_uploads(self):
         s = steps(self.release)

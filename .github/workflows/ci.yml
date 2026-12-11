@@ -89,12 +89,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
-      - name: Select Xcode and simulator
-        run: scripts/ci-select-xcode.sh >> "$GITHUB_ENV"
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate the Xcode project
-        run: xcodegen generate
+      - uses: ./.github/actions/setup-xcode
       - name: Test NapTimeStore
         run: |
           set -o pipefail
@@ -130,14 +125,9 @@ jobs:
       HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
       - uses: actions/checkout@v5
-      - name: Select Xcode and simulator
-        run: scripts/ci-select-xcode.sh >> "$GITHUB_ENV"
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate the Xcode project
-        run: xcodegen generate
+      - uses: ./.github/actions/setup-xcode
       # The boot comes before the build and does not run beside it: in CRAFT-64 runs, xcodebuild stalled
-      # at its start until a booting simulator was ready, and the boot also slowed brew and the build.
+      # at its start until a booting simulator was ready, and the boot also slowed the setup and the build.
       # A fixed status bar, so home.png is the same on every run (ADR 0003).
       - name: Boot the simulator with a fixed status bar
         run: |

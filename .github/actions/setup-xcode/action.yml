@@ -1,0 +1,20 @@
+# Selects the Xcode in .xcode-version and an iPhone simulator, installs the XcodeGen in .xcodegen-version, and
+# generates NapTime.xcodeproj. For App (iOS), Screenshots, and Release.
+name: Set up Xcode
+description: Selects Xcode and the simulator, installs the pinned XcodeGen, and generates the Xcode project.
+runs:
+  using: composite
+  steps:
+    # Sets SIMULATOR_ID for the later steps of the job.
+    - name: Select Xcode and simulator
+      shell: bash
+      run: scripts/ci-select-xcode.sh >> "$GITHUB_ENV"
+    # No fallback to brew: a failed download or a wrong SHA-256 fails the job.
+    - name: Install XcodeGen from .xcodegen-version
+      shell: bash
+      run: |
+        bash scripts/install-xcodegen.sh
+        bash scripts/install-xcodegen.sh --check >> "$GITHUB_PATH"
+    - name: Generate the Xcode project
+      shell: bash
+      run: xcodegen generate

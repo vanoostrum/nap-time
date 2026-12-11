@@ -26,12 +26,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v5
-      - name: Select Xcode
-        run: scripts/ci-select-xcode.sh >> "$GITHUB_ENV"
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate the Xcode project
-        run: xcodegen generate
+      # The same Xcode, XcodeGen, and project generation as App (iOS).
+      - uses: ./.github/actions/setup-xcode
       - name: Archive, signed ad hoc
         run: scripts/release-archive.sh "$GITHUB_RUN_NUMBER" build/NapTime.xcarchive
       - name: Check the archive
