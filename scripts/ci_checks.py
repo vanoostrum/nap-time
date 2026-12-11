@@ -30,6 +30,18 @@ def job_log_lines(job_id):
         return None
 
 
+# An error of a compiler or test, a failed xcodebuild, a failed Swift Testing test, or the failed step of verify.sh.
+ERROR_LINE = re.compile(r"error:|\*\* .* FAILED \*\*|✘|verify: FAIL at step", re.IGNORECASE)
+
+
+def failed_step_lines(lines):
+    """The log lines to show for a failed step: its error lines and the first "##[error]" line, or its last lines."""
+    # The first "##[error]" line ends the failed step.
+    end = next((i for i, line in enumerate(lines) if line.startswith("##[error]")), len(lines) - 1)
+    errors = [line for line in lines[: end + 1] if ERROR_LINE.search(line)]
+    return (errors[-40:] + [lines[end]]) if errors else lines[max(0, end - 40) : end + 1]
+
+
 def report_failure(run):
     print(f"FAIL: {run['name']} — {run['conclusion']} — {run['html_url']}")
     job = gh(f"repos/{REPO}/actions/jobs/{run['id']}")
@@ -38,12 +50,8 @@ def report_failure(run):
     print(f"First failed step: {step or 'unknown'}")
     lines = job_log_lines(run["id"])
     if lines is not None:
-        lines = [re.sub(r"^\S+Z ", "", line) for line in lines]
-        # The first "##[error]" line ends the failed step. Show the error lines before it, or its last lines.
-        end = next((i for i, line in enumerate(lines) if line.startswith("##[error]")), len(lines) - 1)
-        errors = [line for line in lines[: end + 1] if re.search(r"error:|\*\* .* FAILED \*\*|✘", line, re.IGNORECASE)]
         print("Log lines:")
-        for line in (errors[-40:] + [lines[end]]) if errors else lines[max(0, end - 40) : end + 1]:
+        for line in failed_step_lines([re.sub(r"^\S+Z ", "", line) for line in lines]):
             print("  " + line)
     else:
         print("The job log is not reachable. Annotations:")

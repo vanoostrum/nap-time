@@ -1,6 +1,7 @@
-"""A static test of the coverage steps of .github/workflows/ci.yml (CRAFT-290). Run: python3 -m unittest discover -s scripts -p 'test_*.py'
+"""Tests of .github/workflows/ci.yml and the local actions in .github/actions (CRAFT-290, CRAFT-215).
+Run: python3 -m unittest discover -s scripts -p 'test_*.py'
 
-It reads the workflow as text, split by its indentation, with the helpers of test_release_workflow.py.
+The static tests read the workflow as text, split by its indentation, with the helpers of test_release_workflow.py.
 """
 
 import os
@@ -11,14 +12,20 @@ import unittest
 
 from test_release_workflow import blocks, index_of, steps
 
-WORKFLOW = pathlib.Path(__file__).resolve().parent.parent / ".github/workflows/ci.yml"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+WORKFLOW = ROOT / ".github/workflows/ci.yml"
+SETUP_SWIFT = ROOT / ".github/actions/setup-swift/action.yml"
+VERIFY = ROOT / "scripts/verify.sh"
+SWIFT_CACHE_KEY = "swift-${{ runner.os }}-${{ hashFiles('.swift-version') }}"
 COVERAGE = "-enableCodeCoverage YES"
 
 
 class CIWorkflowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        jobs = blocks(blocks(WORKFLOW.read_text(), 0)["jobs"], 2)
+        cls.text = WORKFLOW.read_text()
+        jobs = blocks(blocks(cls.text, 0)["jobs"], 2)
+        cls.core = jobs["core-linux"]
         cls.metrics = jobs["metrics"]
         cls.screenshots = jobs["screenshots"]
         cls.steps = steps(cls.screenshots)
@@ -61,6 +68,28 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertNotIn("|| true", push)
         self.assertNotIn("2>/dev/null", push)
 
+    def test_core_linux_sets_up_swift_then_runs_verify_without_the_report_then_checks_the_checkout(self):
+        s = steps(self.core)
+        self.assertEqual(len(s), 4, s)
+        self.assertIn("uses: actions/checkout@", s[0])
+        self.assertEqual(s[1].strip(), "- uses: ./.github/actions/setup-swift")
+        self.assertIn("- name: Verify\n", s[2])
+        self.assertIn("run: scripts/verify.sh --no-report\n", s[2] + "\n")
+        self.assertIn("- name: Check that verify left the checkout clean\n", s[3])
+        self.assertIn("git status --porcelain", s[3])
+
+    def test_ci_has_no_copy_of_the_verify_steps_or_the_swift_folder(self):
+        for copied in ["swift format", "swift build", "swift test", "swift --version", "unittest discover",
+                       ".local/share/swift"]:
+            with self.subTest(text=copied):
+                self.assertNotIn(copied, self.text)
+        self.assertNotIn("install-swiftlint.sh", self.core)
+
+    def test_metrics_sets_up_swift_with_the_shared_action(self):
+        s = steps(self.metrics)
+        self.assertEqual(s[1].strip(), "- uses: ./.github/actions/setup-swift")
+        self.assertNotIn("cloud-setup.sh", self.metrics)
+
     def test_only_a_failed_ui_test_fails_the_job(self):
         self.assertIn("if: steps.uitests.outcome != 'success'\n", self.step("Fail when a UI test failed"))
         self.assertNotIn("storetests", self.step("Fail when a UI test failed"))
@@ -80,6 +109,42 @@ class CIWorkflowTests(unittest.TestCase):
         report = steps(self.metrics)[index_of(steps(self.metrics), "metric_report.py")]
         self.assertIn("HEAD_BRANCH: ${{ github.head_ref }}", report)
         self.assertIn('--branch "$HEAD_BRANCH"', report)
+
+
+def action_steps(path):
+    """The steps of a local composite action, in order, as text."""
+    return ["    - " + s for s in path.read_text().split("\n  steps:\n", 1)[1].split("    - ")[1:]]
+
+
+class SetupSwiftActionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.steps = action_steps(SETUP_SWIFT)
+
+    def test_the_swift_cache_key_is_only_in_setup_swift(self):
+        holders = [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / ".github").rglob("*.yml"))
+                   if SWIFT_CACHE_KEY in p.read_text()]
+        self.assertEqual(holders, [".github/actions/setup-swift/action.yml"])
+
+    def test_it_restores_the_cache_then_installs_swift_on_every_run_then_puts_it_on_path(self):
+        cache, install = self.steps
+        self.assertIn("uses: actions/cache@", cache)
+        self.assertIn("path: ~/.local/share/swift\n", cache)
+        self.assertIn(f"key: {SWIFT_CACHE_KEY}", cache)
+        # A cache hit still runs cloud-setup.sh: it does nothing when Swift is installed.
+        self.assertNotIn("if:", install)
+        self.assertIn("shell: bash\n", install)
+        run = install.split("run: |\n", 1)[1]
+        self.assertLess(run.index("bash scripts/cloud-setup.sh\n"), run.index('bash scripts/cloud-setup.sh --check >> "$GITHUB_PATH"'))
+
+
+class VerifyScriptTests(unittest.TestCase):
+    def test_no_report_skips_only_the_metric_report(self):
+        text = VERIFY.read_text()
+        guarded = text.split('if [ "$report" = true ]; then\n', 1)[1].split("\nfi\n", 1)[0]
+        self.assertEqual(guarded.strip(), 'run "Metric report" python3 scripts/metric_report.py')
+        self.assertIn('--no-report) report=false ;;', text)
+        self.assertEqual(text.count("run \""), text.split('if [ "$report" = true ]')[0].count("run \"") + 1)
 
 
 def push_script():
