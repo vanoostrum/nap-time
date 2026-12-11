@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import unittest
 
-from test_release_workflow import blocks, index_of, steps
+from test_release_workflow import blocks, index_of, run_script, steps
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
@@ -123,7 +123,7 @@ class CIWorkflowTests(unittest.TestCase):
 
 def action_steps(path):
     """The steps of a local composite action, in order, as text."""
-    return ["    - " + s for s in path.read_text().split("\n  steps:\n", 1)[1].split("    - ")[1:]]
+    return steps(path.read_text(), indent=4)
 
 
 class SetupSwiftActionTests(unittest.TestCase):
@@ -196,10 +196,8 @@ class VerifyScriptTests(unittest.TestCase):
 
 def push_script():
     """The run script of the step that pushes the screenshots, without its YAML indentation."""
-    s = steps(blocks(blocks(WORKFLOW.read_text(), 0)["jobs"], 2)["screenshots"])
-    step = s[index_of(s, "- name: Push the screenshots to screenshots/<branch>\n")]
-    lines = step.split("run: |", 1)[1].splitlines()[1:]
-    return "\n".join(line[10:] for line in lines) + "\n"
+    screenshots = blocks(blocks(WORKFLOW.read_text(), 0)["jobs"], 2)["screenshots"]
+    return run_script(screenshots, "- name: Push the screenshots to screenshots/<branch>\n")
 
 
 class PushScreenshotsScriptTests(unittest.TestCase):

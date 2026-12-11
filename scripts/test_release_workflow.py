@@ -31,14 +31,14 @@ def blocks(text, indent):
     return result
 
 
-def steps(job):
-    """The steps of a job, in order, as text."""
+def steps(job, indent=6):
+    """The steps of a job, in order, as text. A local action's steps sit at `indent=4`."""
     found, current = [], None
     for line in job.splitlines():
-        if re.match(r"^      - ", line):
+        if line.startswith(" " * indent + "- "):
             current = [line]
             found.append(current)
-        elif current is not None and (line.startswith("        ") or not line.strip()):
+        elif current is not None and (line.startswith(" " * (indent + 2)) or not line.strip()):
             current.append(line)
         else:
             current = None
@@ -71,7 +71,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("needs", blocks(self.release, 4))
 
     def test_tag_sets_an_identity_then_pushes_an_annotated_tag_with_one_message(self):
-        run = tag_script(self.tag)
+        run = run_script(self.tag, "git tag -a")
         name = run.index("git config user.name")
         email = run.index("git config user.email")
         annotated = run.index("git tag -a")
@@ -152,11 +152,10 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("bash -x", self.text)
 
 
-def tag_script(tag_job):
-    """The run script of the step that pushes the tag, without its YAML indentation."""
-    s = steps(tag_job)
-    step = s[index_of(s, "git tag -a")]
-    lines = step.split("run: |", 1)[1].splitlines()[1:]
+def run_script(job, needle):
+    """The `run: |` script of the job's step that holds `needle`, without its YAML indentation."""
+    s = steps(job)
+    lines = s[index_of(s, needle)].split("run: |", 1)[1].splitlines()[1:]
     return "\n".join(line[10:] for line in lines) + "\n"
 
 
@@ -164,7 +163,7 @@ class TagScriptTests(unittest.TestCase):
     """Runs the tag step of release.yml word for word in a repository with no other git identity."""
 
     def test_the_tag_step_pushes_an_annotated_tag_with_the_bot_tagger_and_the_release_message(self):
-        run = tag_script(blocks(blocks(WORKFLOW.read_text(), 0)["jobs"], 2)["tag"])
+        run = run_script(blocks(blocks(WORKFLOW.read_text(), 0)["jobs"], 2)["tag"], "git tag -a")
         with tempfile.TemporaryDirectory() as tmp:
             home = pathlib.Path(tmp)
             env = {
