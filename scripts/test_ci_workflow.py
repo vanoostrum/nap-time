@@ -6,6 +6,7 @@ The static tests read the workflow as text, split by its indentation, with the h
 
 import os
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -169,6 +170,19 @@ class SetupXcodeActionTests(unittest.TestCase):
         for path in sorted((ROOT / ".github").rglob("*.yml")):
             with self.subTest(path=path.name):
                 self.assertNotRegex(path.read_text(), r"brew install[^\n]*xcodegen")
+
+
+class PinTests(unittest.TestCase):
+    """Rule **CI pins its actions and tools.** in docs/engineering.md."""
+
+    def test_each_remote_action_names_a_commit_sha_with_its_version_in_a_comment(self):
+        uses = [(p.name, line.strip()) for p in sorted((ROOT / ".github").rglob("*.yml"))
+                for line in p.read_text().splitlines() if re.match(r"\s*(- )?uses: ", line)]
+        remote = [(name, line) for name, line in uses if "uses: ./" not in line]
+        self.assertTrue(remote)
+        for name, line in remote:
+            with self.subTest(file=name, line=line):
+                self.assertRegex(line, r"uses: [\w.-]+/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$")
 
 
 class VerifyScriptTests(unittest.TestCase):

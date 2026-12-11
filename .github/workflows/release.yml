@@ -25,7 +25,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       # The same Xcode, XcodeGen, and project generation as App (iOS).
       - uses: ./.github/actions/setup-xcode
       - name: Archive, signed ad hoc
@@ -77,7 +77,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       # An annotated tag on the run's commit. A runner has no git identity, so the job sets one. Each `git tag -a`
       # makes a new tag object, so a re-run fails when this tag already reached GitHub; a failed push leaves none there.
       - name: Push the tag release/<build number>

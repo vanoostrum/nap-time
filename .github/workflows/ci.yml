@@ -20,7 +20,7 @@ jobs:
     # 30, not 20: the metric report's tests build small Swift packages (CRAFT-118).
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup-swift
       # The same steps as a cloud agent's verify. The metric report is the job Metrics.
       - name: Verify
@@ -47,7 +47,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
@@ -71,7 +71,7 @@ jobs:
     outputs:
       screenshots: ${{ steps.decide.outputs.screenshots }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
       # Exits 1 when git cannot give the changed paths. Then Screenshots runs.
@@ -88,7 +88,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup-xcode
       - name: Test NapTimeStore
         run: |
@@ -124,7 +124,7 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup-xcode
       # The boot comes before the build and does not run beside it: in CRAFT-64 runs, xcodebuild stalled
       # at its start until a booting simulator was ready, and the boot also slowed the setup and the build.
@@ -174,7 +174,7 @@ jobs:
         run: python3 scripts/export_coverage.py build/screenshots/coverage.json build/Screenshots.xcresult build/StoreTests.xcresult
       - name: Upload the screenshots artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: screenshots
           path: build/screenshots
