@@ -217,6 +217,8 @@ jobs:
           path: build/screenshots
           if-no-files-found: warn
       # The cloud agents cannot reach the artifact host, so the PNG files and `coverage.json` also go to a branch.
+      # After a failed export, build/screenshots is empty or missing: then the commit is empty, and drive-app
+      # names each missing PNG. Any other copy error fails the step.
       - name: Push the screenshots to screenshots/<branch>
         if: always() && github.event.pull_request.head.repo.fork != true
         env:
@@ -225,7 +227,11 @@ jobs:
           set -euo pipefail
           dir="$(mktemp -d)"
           mkdir -p "$dir/$HEAD_SHA"
-          cp build/screenshots/* "$dir/$HEAD_SHA/" 2>/dev/null || true
+          shopt -s nullglob
+          files=(build/screenshots/*)
+          if [ "${#files[@]}" -gt 0 ]; then
+            cp "${files[@]}" "$dir/$HEAD_SHA/"
+          fi
           cd "$dir"
           git init -q -b screenshots
           git add -A
