@@ -42,6 +42,11 @@ CLAUDE_RULES = {
     "Xcode and Swift versions together.": "`.xcode-version` and `.swift-version` change together",
     "No personal data.": "The code holds no personal data.",
 }
+# The craft-only line of CLAUDE.md, as the craft README "Upgrade to 3.0" gives it.
+CRAFT_ONLY_LINE = (
+    "Every code change goes through craft. Start with `craft:plan`, for one ticket or a bigger piece of work."
+    " Never edit code outside a craft step."
+)
 # A rule from an approved lesson, as craft:merge writes it.
 LESSON_RULE = "- **Name the clock.** A rule about time takes the time. Source: lesson, https://github.com/vanoostrum/nap-time/pull/99"
 LESSON_SOURCE = re.compile(r"Source: lesson, https://github\.com/[\w.-]+/[\w.-]+/pull/\d+$")
@@ -192,6 +197,10 @@ class ClaudeLinkTests(unittest.TestCase):
         for name, number in self.linked():
             with self.subTest(rule=name):
                 self.assertIn(CLAUDE_RULES[name], lines[number - 1])
+
+    def test_the_craft_only_line_starts_with_craft_plan(self):
+        """Craft 3 has no spec step: every change starts with craft:plan (CRAFT-351)."""
+        self.assertIn(CRAFT_ONLY_LINE, self.claude_lines())
 
     def test_no_sentence_of_a_linked_line_is_copied(self):
         lines, text = self.claude_lines(), project_rules()
