@@ -1,38 +1,52 @@
 """Core test files share their helpers through one file (CRAFT-315). Run: python3 -m unittest discover -s scripts -p 'test_*.py'"""
 
 import pathlib
-import re
 import tempfile
 import unittest
 
+import swift_names
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CORE_TESTS = ROOT / "Packages" / "Core" / "Tests" / "CoreTests"
-PRIVATE = re.compile(r"^\s*private\s+(?P<rest>(static\s+)?(let|var|func)\b.*)$")
+CLOSING = {"(": ")", "[": "]", "{": "}"}
 
 
-def depth(line):
-    """How many brackets a line opens, less the ones it closes."""
-    return sum(line.count(c) for c in "([{") - sum(line.count(c) for c in ")]}")
+def declaration_end(toks, k):
+    """The index of the last token of the declaration whose `private` is toks[k].
+
+    A function runs until its body closes. Any other declaration runs until a line break outside brackets,
+    or until its body or closure closes.
+    """
+    is_function = any(tok.text == "func" for tok in toks[k + 1 : k + 3])
+    j = k + 1
+    while j < len(toks):
+        text = toks[j].text
+        if text in CLOSING:
+            close = swift_names.matching(toks, j, text, CLOSING[text])
+            if text == "{":
+                return close
+            j = close
+        is_last = j + 1 == len(toks)
+        line_ends = is_last or toks[j + 1].line > toks[j].line
+        if not is_function and line_ends and (is_last or toks[j + 1].text != "{"):
+            return j
+        j += 1
+    return len(toks) - 1
 
 
 def private_declarations(text):
     """The text of each private declaration in a Swift file, whitespace folded, without its `private`.
 
-    A declaration runs until its brackets close. A function or a computed property also runs until its body opens.
+    It finds each declaration with the tokens of `swift_names`, so a bracket in a string or a comment counts for
+    nothing.
     """
-    found, lines = [], text.splitlines()
-    for start, line in enumerate(lines):
-        match = PRIVATE.match(line)
-        if not match:
+    lines, toks, found = text.splitlines(), swift_names.tokens(text), []
+    for k, tok in enumerate(toks):
+        if tok.text != "private":
             continue
-        parts = [match.group("rest")]
-        has_body = parts[0].startswith(("func", "static func")) or "=" not in parts[0]
-        open_brackets, number = depth(parts[0]), start
-        while (open_brackets > 0 or (has_body and "{" not in "".join(parts))) and number + 1 < len(lines):
-            number += 1
-            parts.append(lines[number])
-            open_brackets += depth(lines[number])
-        found.append(" ".join(" ".join(parts).split()))
+        end = toks[declaration_end(toks, k)].line
+        first = lines[tok.line - 1].split("private", 1)[1]
+        found.append(" ".join(" ".join([first, *lines[tok.line : end]]).split()))
     return found
 
 
@@ -75,6 +89,20 @@ class SharedTestHelperTests(unittest.TestCase):
         helper = "  private func sleep(\n    _ start: String\n  ) -> Sleep {\n    make(start)\n  }\n"
         self.assertEqual(
             private_declarations(helper), ["func sleep( _ start: String ) -> Sleep { make(start) }"]
+        )
+
+    def test_a_bracket_in_a_string_or_a_comment_ends_no_declaration(self):
+        helper = '  private func open() -> String { "(" }  // ) {\n  private let next = 1\n'
+        self.assertEqual(private_declarations(helper), ['func open() -> String { "(" } // ) {', "let next = 1"])
+
+    def test_a_private_in_a_comment_is_no_declaration(self):
+        self.assertEqual(private_declarations("  // private let gone = 1\n"), [])
+
+    def test_a_copy_with_a_bracket_in_a_string_is_found(self):
+        helper = '  private func open() -> String { "(" }\n'
+        self.assertEqual(
+            copies_of({"A.swift": helper + "  let a = 1\n", "B.swift": helper + "  let b = 2\n"}),
+            {'func open() -> String { "(" }': ["A.swift", "B.swift"]},
         )
 
 
