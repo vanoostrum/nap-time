@@ -4,10 +4,6 @@ import Testing
 @testable import Core
 
 @Suite struct SleepMergeTests {
-  private let mila = UUID()
-
-  private let noah = UUID()
-
   private func sleep(_ start: String, _ end: String?, _ kind: SleepKind = .night, child: UUID? = nil, id: UUID = UUID())
 
     -> Sleep

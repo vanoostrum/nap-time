@@ -4,8 +4,6 @@ import Testing
 @testable import Core
 
 @Suite struct UsualBedtimeTests {
-  private let child = UUID()
-
   /// Review focus 2.
   @Test func bedtimesAcrossMidnightGiveABedtimeAfterMidnight() {
     let usual = UsualBedtime(

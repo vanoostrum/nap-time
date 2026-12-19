@@ -4,11 +4,6 @@ import Testing
 @testable import Core
 
 @Suite struct WeekStatsTests {
-  private let child = UUID()
-
-  /// Mila's birthdate: 1 year old in November 2026, so 11–14 h.
-  private let mila = CalendarDate(year: 2025, month: 3, day: 12)!
-
   @Test func daysAreCountedSoFarOrEmpty() {
     let sleeps = [
       ended("2026-11-08T19:45:00+01:00", "2026-11-09T06:30:00+01:00", .night, childID: child),
@@ -187,20 +182,22 @@ import Testing
     let values = DaySheet.startValues(on: SleepDay(containing: now, in: amsterdam), now: now, in: amsterdam)
     let added = Sleep(id: UUID(), childID: child, start: values.fellAsleep, end: values.wokeUp, kind: values.kind)
     let week = WeekStats(
-      week: Week.current(now: now, in: amsterdam), sleeps: [added], birthDate: mila, now: now, in: amsterdam)
+      week: Week.current(now: now, in: amsterdam), sleeps: [added], birthDate: milasBirthDate, now: now, in: amsterdam)
     // Thursday 12 Nov is the current sleep day; the new sleep starts in Wednesday 11 Nov and counts whole there.
     #expect(week.days[3].state == .empty)
     #expect(week.days[2].state == .counted)
     #expect(week.days[2].total == 3600)
     #expect(!week.days.contains { $0.state == .soFar })
     let sheet = DaySheet(
-      sleepDay: SleepDay(containing: now, in: amsterdam), sleeps: [added], birthDate: mila, now: now, in: amsterdam)
+      sleepDay: SleepDay(containing: now, in: amsterdam), sleeps: [added], birthDate: milasBirthDate, now: now,
+      in: amsterdam)
     #expect(sheet.items.isEmpty)
   }
 
   private func stats(of sleeps: [Sleep], week monday: (Int, Int, Int), now: String) -> WeekStats {
     WeekStats(
-      week: Week(containing: SleepDay(named: day(monday.0, monday.1, monday.2))), sleeps: sleeps, birthDate: mila,
+      week: Week(containing: SleepDay(named: day(monday.0, monday.1, monday.2))), sleeps: sleeps,
+      birthDate: milasBirthDate,
       now: date(now), in: amsterdam)
   }
 

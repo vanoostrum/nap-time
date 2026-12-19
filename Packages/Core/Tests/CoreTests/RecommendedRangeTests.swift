@@ -3,8 +3,6 @@ import Testing
 @testable import Core
 
 @Suite struct RecommendedRangeTests {
-  private let today = day(2026, 6, 21)
-
   @Test(arguments: [
     (day(2026, 6, 21), 14, 17),  // born today
     (day(2026, 2, 22), 14, 17),  // 1 day before 4 months

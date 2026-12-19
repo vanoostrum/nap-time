@@ -4,24 +4,22 @@ import Testing
 @testable import Core
 
 @Suite struct NudgeScheduleTests {
-  private let mila = Child(
-    id: UUID(), name: "Mila", birthDate: CalendarDate(year: 2025, month: 3, day: 12)!, photo: nil)
-
-  private let noah = Child(
+  private let noahChild = Child(
     id: UUID(), name: "Noah", birthDate: CalendarDate(year: 2022, month: 2, day: 10)!, photo: nil)
 
   /// Criteria 1 and 2.
   @Test func theWeekSeedGivesMilaFiveEveningsAndNoahNone() throws {
     let nudges = schedule(seed: .week, now: "2026-11-08T19:30:00+01:00")
     let first = try #require(nudges.first)
-    #expect(first.id == "bedtime-\(mila.id.uuidString)-2026-11-08")
+    #expect(first.id == "bedtime-\(milaChild.id.uuidString)-2026-11-08")
     #expect(first.kind == .bedtime)
-    #expect(first.childID == mila.id)
+    #expect(first.childID == milaChild.id)
     #expect(first.fireDate == date("2026-11-08T20:45:00+01:00"))
     #expect(first.title == "Is Mila asleep?")
     #expect(first.body == "No sleep logged for Mila since 18:00. Mila usually sleeps by 19:45.")
-    #expect(nudges.map(\.id) == ["08", "09", "10", "11", "12"].map { "bedtime-\(mila.id.uuidString)-2026-11-\($0)" })
-    #expect(!nudges.contains { $0.childID == noah.id })
+    #expect(
+      nudges.map(\.id) == ["08", "09", "10", "11", "12"].map { "bedtime-\(milaChild.id.uuidString)-2026-11-\($0)" })
+    #expect(!nudges.contains { $0.childID == noahChild.id })
   }
 
   /// Criterion 3.
@@ -35,7 +33,7 @@ import Testing
     let now = date("2026-11-08T12:00:00+01:00")
     #expect(bedtimeIDs(sleeps, now: now).isEmpty)
     let withThird = sleeps + [night("2026-11-04T19:30:00+01:00")]
-    #expect(bedtimeIDs(withThird, now: now).first == "bedtime-\(mila.id.uuidString)-2026-11-08")
+    #expect(bedtimeIDs(withThird, now: now).first == "bedtime-\(milaChild.id.uuidString)-2026-11-08")
   }
 
   /// Criterion 4.
@@ -45,7 +43,7 @@ import Testing
       night("2026-11-07T19:30:00+01:00"), night("2026-11-07T23:30:00+01:00"),
     ]
     let ids = bedtimeIDs(sleeps, now: date("2026-11-08T19:00:00+01:00"))
-    #expect(ids == ["08", "09", "10", "11", "12"].map { "bedtime-\(mila.id.uuidString)-2026-11-\($0)" })
+    #expect(ids == ["08", "09", "10", "11", "12"].map { "bedtime-\(milaChild.id.uuidString)-2026-11-\($0)" })
   }
 
   /// Criterion 5.
@@ -54,7 +52,7 @@ import Testing
       night("2026-11-05T23:50:00+01:00"), night("2026-11-07T00:20:00+01:00"), night("2026-11-07T23:55:00+01:00"),
     ]
     let nudge = try #require(nudges(sleeps, now: date("2026-11-08T12:00:00+01:00")).first)
-    #expect(nudge.id == "bedtime-\(mila.id.uuidString)-2026-11-08")
+    #expect(nudge.id == "bedtime-\(milaChild.id.uuidString)-2026-11-08")
     #expect(nudge.fireDate == date("2026-11-09T00:55:00+01:00"))
     #expect(nudge.body == "No sleep logged for Mila since 18:00. Mila usually sleeps by 23:55.")
   }
@@ -72,7 +70,7 @@ import Testing
   /// Criterion 6, first check.
   @Test func aUsualBedtimeBefore1800FiresThatEvening() throws {
     let nudge = try #require(nudges(nightsBefore1800, now: date("2026-11-08T12:00:00+01:00")).first)
-    #expect(nudge.id == "bedtime-\(mila.id.uuidString)-2026-11-08")
+    #expect(nudge.id == "bedtime-\(milaChild.id.uuidString)-2026-11-08")
     #expect(nudge.fireDate == date("2026-11-08T18:50:00+01:00"))
   }
 
@@ -82,7 +80,7 @@ import Testing
       night("2026-11-05T16:30:00+01:00"), night("2026-11-06T16:30:00+01:00"), night("2026-11-07T16:30:00+01:00"),
     ]
     let nudge = try #require(nudges(sleeps, now: date("2026-11-08T12:00:00+01:00")).first)
-    #expect(nudge.id == "bedtime-\(mila.id.uuidString)-2026-11-08")
+    #expect(nudge.id == "bedtime-\(milaChild.id.uuidString)-2026-11-08")
     #expect(nudge.fireDate == date("2026-11-08T17:30:00+01:00"))
     #expect(nudge.body == "No sleep logged for Mila since 16:30. Mila usually sleeps by 16:30.")
   }
@@ -103,18 +101,18 @@ import Testing
   @Test func aNapInTheSilenceWindowBefore1800SilencesTheEvening() {
     let sleeps = nightsBefore1800 + [nap("2026-11-08T17:55:00+01:00", end: "2026-11-08T17:58:00+01:00")]
     let ids = bedtimeIDs(sleeps, now: date("2026-11-08T18:00:00+01:00"))
-    #expect(!ids.contains("bedtime-\(mila.id.uuidString)-2026-11-08"))
+    #expect(!ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-08"))
   }
 
   /// Criterion 8.
   @Test(arguments: [true, false])
   func aSleepFrom1810SilencesThatEveningOnly(running: Bool) {
     let sleep = Sleep(
-      id: UUID(), childID: mila.id, start: date("2026-11-08T18:10:00+01:00"),
+      id: UUID(), childID: milaChild.id, start: date("2026-11-08T18:10:00+01:00"),
       end: running ? nil : date("2026-11-08T18:20:00+01:00"), kind: .night)
     let ids = bedtimeIDs(nightsAt1945 + [sleep], now: date("2026-11-08T18:30:00+01:00"))
-    #expect(!ids.contains("bedtime-\(mila.id.uuidString)-2026-11-08"))
-    #expect(ids.contains("bedtime-\(mila.id.uuidString)-2026-11-09"))
+    #expect(!ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-08"))
+    #expect(ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-09"))
   }
 
   /// Criterion 9.
@@ -122,14 +120,14 @@ import Testing
   func aRunningNapFrom1730SilencesTonightOnly(now: String) {
     let sleeps = nightsAt1945 + [runningNap("2026-11-08T17:30:00+01:00")]
     let ids = bedtimeIDs(sleeps, now: date(now))
-    #expect(!ids.contains("bedtime-\(mila.id.uuidString)-2026-11-08"))
-    #expect(ids.contains("bedtime-\(mila.id.uuidString)-2026-11-09"))
+    #expect(!ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-08"))
+    #expect(ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-09"))
   }
 
   /// Criterion 12, bedtime part: no fire date at or before now.
   @Test func aFireDateAtNowIsLeftOut() {
     let ids = bedtimeIDs(nightsAt1945, now: date("2026-11-08T20:45:00+01:00"))
-    #expect(ids.first == "bedtime-\(mila.id.uuidString)-2026-11-09")
+    #expect(ids.first == "bedtime-\(milaChild.id.uuidString)-2026-11-09")
     for now in ["2026-11-08T12:00:00+01:00", "2026-11-08T20:44:00+01:00", "2026-11-09T03:00:00+01:00"] {
       #expect(nudges(nightsAt1945, now: date(now)).allSatisfy { $0.fireDate > date(now) })
     }
@@ -138,7 +136,7 @@ import Testing
   /// Review focus 1.
   @Test func deletingOrMovingTheEveningsSleepBringsTheNudgeBack() {
     let now = date("2026-11-08T20:00:00+01:00")
-    let tonight = "bedtime-\(mila.id.uuidString)-2026-11-08"
+    let tonight = "bedtime-\(milaChild.id.uuidString)-2026-11-08"
     let ended = night("2026-11-08T19:50:00+01:00", end: "2026-11-08T19:58:00+01:00")
     #expect(!bedtimeIDs(nightsAt1945 + [ended], now: now).contains(tonight))
     #expect(bedtimeIDs(nightsAt1945, now: now).contains(tonight))
@@ -151,35 +149,37 @@ import Testing
   /// Review focus 2.
   @Test func aMissedFireDateGivesNoLateNudge() {
     let ids = bedtimeIDs(nightsAt1945, now: date("2026-11-08T21:00:00+01:00"))
-    #expect(ids.first == "bedtime-\(mila.id.uuidString)-2026-11-09")
+    #expect(ids.first == "bedtime-\(milaChild.id.uuidString)-2026-11-09")
   }
 
   /// Review focus 3, second half.
   @Test func aNapFrom1800StillSilencesTheEvening() {
     let sleeps = nightsAt1945 + [nap("2026-11-08T18:30:00+01:00", end: "2026-11-08T18:40:00+01:00")]
     let ids = bedtimeIDs(sleeps, now: date("2026-11-08T18:45:00+01:00"))
-    #expect(!ids.contains("bedtime-\(mila.id.uuidString)-2026-11-08"))
-    #expect(ids.contains("bedtime-\(mila.id.uuidString)-2026-11-09"))
+    #expect(!ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-08"))
+    #expect(ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-09"))
   }
 
   /// Criterion 10.
   @Test func theSleepingSeedGivesOneLongSleepNudge() throws {
-    let sleeps = seedSleeps(.sleeping, childIDs: [0: mila.id, 1: noah.id])
+    let sleeps = seedSleeps(.sleeping, childIDs: [0: milaChild.id, 1: noahChild.id])
     let found = sleeps.first { $0.isRunning }
     let running = try #require(found)
     let now = date("2026-06-21T21:56:00+02:00")
-    let nudges = NudgeSchedule.nudges(children: [mila, noah], sleeps: sleeps, now: now, in: amsterdam)
+    let nudges = NudgeSchedule.nudges(children: [milaChild, noahChild], sleeps: sleeps, now: now, in: amsterdam)
     #expect(
       nudges == [
         Nudge(
           id: NudgeID.longSleep(sleepID: running.id), fireDate: date("2026-06-22T09:42:00+02:00"), kind: .longSleep,
-          childID: mila.id, title: "Mila has slept 14 hours", body: "Still asleep? Open Nap Time to check the sleep.")
+          childID: milaChild.id, title: "Mila has slept 14 hours",
+          body: "Still asleep? Open Nap Time to check the sleep.")
       ])
     #expect(nudges.first?.id == "long-sleep-\(running.id.uuidString)")
     var ended = running
     ended.end = now
     let afterWaking = sleeps.map { $0.id == running.id ? ended : $0 }
-    #expect(NudgeSchedule.nudges(children: [mila, noah], sleeps: afterWaking, now: now, in: amsterdam).isEmpty)
+    #expect(
+      NudgeSchedule.nudges(children: [milaChild, noahChild], sleeps: afterWaking, now: now, in: amsterdam).isEmpty)
   }
 
   /// Criterion 11.
@@ -192,7 +192,7 @@ import Testing
   /// Criterion 12, long-sleep part.
   @Test func aSleepOf14HoursOrMoreGetsNoLateNudge() {
     let start = date("2026-11-08T20:00:00+01:00")
-    let sleeps = [Sleep(id: UUID(), childID: mila.id, start: start, end: nil, kind: .night)]
+    let sleeps = [Sleep(id: UUID(), childID: milaChild.id, start: start, end: nil, kind: .night)]
     #expect(nudges(sleeps, now: start.addingTimeInterval(14 * 3600)).isEmpty)
     #expect(nudges(sleeps, now: start.addingTimeInterval(15 * 3600)).isEmpty)
     let almost = nudges(sleeps, now: start.addingTimeInterval(14 * 3600 - 60))
@@ -202,12 +202,14 @@ import Testing
   /// Criterion 13.
   @Test func twoRunningSleepsGiveOneNudgeForTheEarliest() {
     let now = date("2026-11-08T21:00:00+01:00")
-    let early = Sleep(id: UUID(), childID: mila.id, start: date("2026-11-08T20:00:00+01:00"), end: nil, kind: .night)
-    let late = Sleep(id: UUID(), childID: mila.id, start: date("2026-11-08T20:30:00+01:00"), end: nil, kind: .night)
+    let early = Sleep(
+      id: UUID(), childID: milaChild.id, start: date("2026-11-08T20:00:00+01:00"), end: nil, kind: .night)
+    let late = Sleep(
+      id: UUID(), childID: milaChild.id, start: date("2026-11-08T20:30:00+01:00"), end: nil, kind: .night)
     #expect(
       nudges([late, early], now: now).map(\.id) == [NudgeID.longSleep(sleepID: early.id)])
     #expect(nudges([late, early], now: now).map(\.fireDate) == [date("2026-11-09T10:00:00+01:00")])
-    let twin = Sleep(id: UUID(), childID: mila.id, start: early.start, end: nil, kind: .night)
+    let twin = Sleep(id: UUID(), childID: milaChild.id, start: early.start, end: nil, kind: .night)
     let lower = [early, twin].min { $0.id.uuidString < $1.id.uuidString }!
     #expect(nudges([early, twin], now: now).map(\.id) == [NudgeID.longSleep(sleepID: lower.id)])
     #expect(nudges([twin, early], now: now).map(\.id) == [NudgeID.longSleep(sleepID: lower.id)])
@@ -217,17 +219,17 @@ import Testing
   @Test func twoChildrenGetTheirNudgesIndependently() {
     let now = date("2026-11-08T12:00:00+01:00")
     let noahsSleeps = [
-      sleep(noah, "2026-11-05T20:30:00+01:00", .night), sleep(noah, "2026-11-06T20:30:00+01:00", .night),
-      sleep(noah, "2026-11-07T20:30:00+01:00", .night),
+      sleep(noahChild, "2026-11-05T20:30:00+01:00", .night), sleep(noahChild, "2026-11-06T20:30:00+01:00", .night),
+      sleep(noahChild, "2026-11-07T20:30:00+01:00", .night),
       Sleep(
-        id: UUID(), childID: noah.id, start: date("2026-11-08T11:00:00+01:00"), end: nil, kind: .nap),
+        id: UUID(), childID: noahChild.id, start: date("2026-11-08T11:00:00+01:00"), end: nil, kind: .nap),
     ]
     let sleeps = nightsAt1945 + noahsSleeps
-    let both = NudgeSchedule.nudges(children: [mila, noah], sleeps: sleeps, now: now, in: amsterdam)
-    let milaAlone = NudgeSchedule.nudges(children: [mila], sleeps: sleeps, now: now, in: amsterdam)
-    let noahAlone = NudgeSchedule.nudges(children: [noah], sleeps: sleeps, now: now, in: amsterdam)
-    #expect(both.filter { $0.childID == mila.id } == milaAlone)
-    #expect(both.filter { $0.childID == noah.id } == noahAlone)
+    let both = NudgeSchedule.nudges(children: [milaChild, noahChild], sleeps: sleeps, now: now, in: amsterdam)
+    let milaAlone = NudgeSchedule.nudges(children: [milaChild], sleeps: sleeps, now: now, in: amsterdam)
+    let noahAlone = NudgeSchedule.nudges(children: [noahChild], sleeps: sleeps, now: now, in: amsterdam)
+    #expect(both.filter { $0.childID == milaChild.id } == milaAlone)
+    #expect(both.filter { $0.childID == noahChild.id } == noahAlone)
     #expect(both.count == milaAlone.count + noahAlone.count)
     #expect(Set(both.map(\.id)).count == both.count)
     #expect(!milaAlone.isEmpty && !noahAlone.isEmpty)
@@ -265,7 +267,7 @@ import Testing
   /// Criterion 16.
   @Test func theEndOfSummerTimeKeepsRealHoursAndClockTimes() {
     let running = Sleep(
-      id: UUID(), childID: mila.id, start: date("2026-10-24T20:00:00+02:00"), end: nil, kind: .night)
+      id: UUID(), childID: milaChild.id, start: date("2026-10-24T20:00:00+02:00"), end: nil, kind: .night)
     let long = nudges([running], now: date("2026-10-24T21:00:00+02:00"))
     #expect(long.map(\.id) == [NudgeID.longSleep(sleepID: running.id)])
     #expect(long.map(\.fireDate) == [date("2026-10-25T09:00:00+01:00")])
@@ -274,7 +276,7 @@ import Testing
       night("2026-10-22T19:45:00+02:00"), night("2026-10-23T19:45:00+02:00"), night("2026-10-24T19:45:00+02:00"),
     ]
     let bedtime = nudges(nights, now: date("2026-10-25T12:00:00+01:00"))
-    #expect(bedtime.first?.id == "bedtime-\(mila.id.uuidString)-2026-10-25")
+    #expect(bedtime.first?.id == "bedtime-\(milaChild.id.uuidString)-2026-10-25")
     #expect(bedtime.first?.fireDate == date("2026-10-25T20:45:00+01:00"))
     #expect(!bedtime.contains { $0.id.hasSuffix("2026-10-24") })
   }
@@ -314,12 +316,13 @@ import Testing
 
   private func schedule(seed: Seed, now: String) -> [Nudge] {
     NudgeSchedule.nudges(
-      children: [mila, noah], sleeps: seedSleeps(seed, childIDs: [0: mila.id, 1: noah.id]), now: date(now),
+      children: [milaChild, noahChild], sleeps: seedSleeps(seed, childIDs: [0: milaChild.id, 1: noahChild.id]),
+      now: date(now),
       in: amsterdam)
   }
 
   private func nudges(_ sleeps: [Sleep], now: Date) -> [Nudge] {
-    NudgeSchedule.nudges(children: [mila], sleeps: sleeps, now: now, in: amsterdam)
+    NudgeSchedule.nudges(children: [milaChild], sleeps: sleeps, now: now, in: amsterdam)
   }
 
   private func bedtimeIDs(_ sleeps: [Sleep], now: Date) -> [String] {
@@ -330,7 +333,7 @@ import Testing
   private func night(_ start: String, end: String? = nil) -> Sleep {
     let begin = date(start)
     return Sleep(
-      id: UUID(), childID: mila.id, start: begin, end: end.map(date) ?? begin.addingTimeInterval(10 * 3600),
+      id: UUID(), childID: milaChild.id, start: begin, end: end.map(date) ?? begin.addingTimeInterval(10 * 3600),
       kind: .night)
   }
 
@@ -338,12 +341,12 @@ import Testing
   private func nap(_ start: String, end: String? = nil) -> Sleep {
     let begin = date(start)
     return Sleep(
-      id: UUID(), childID: mila.id, start: begin, end: end.map(date) ?? begin.addingTimeInterval(3600), kind: .nap)
+      id: UUID(), childID: milaChild.id, start: begin, end: end.map(date) ?? begin.addingTimeInterval(3600), kind: .nap)
   }
 
   /// A running nap of Mila.
   private func runningNap(_ start: String) -> Sleep {
-    Sleep(id: UUID(), childID: mila.id, start: date(start), end: nil, kind: .nap)
+    Sleep(id: UUID(), childID: milaChild.id, start: date(start), end: nil, kind: .nap)
   }
 
   private func sleep(_ child: Child, _ start: String, _ kind: SleepKind) -> Sleep {

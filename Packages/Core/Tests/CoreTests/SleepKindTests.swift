@@ -3,8 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct SleepKindTests {
-  private let utc = TimeZone(identifier: "UTC")!
-
   @Test(arguments: [
     ("2026-06-21T17:59:00+02:00", SleepKind.nap),
     ("2026-06-21T18:00:00+02:00", .night),

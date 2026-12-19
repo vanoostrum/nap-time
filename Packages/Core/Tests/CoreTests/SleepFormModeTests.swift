@@ -4,7 +4,6 @@ import Testing
 @testable import Core
 
 @Suite struct SleepFormModeTests {
-  private let mila = UUID()
   /// Sunday 21 June 2026, 21:56 and 30 seconds in Amsterdam.
   private let now = date("2026-06-21T21:56:30+02:00")
 

@@ -3,12 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct SleepTimerRuleTests {
-  private let utc = TimeZone(identifier: "UTC")!
-
-  private let mila = UUID()
-
-  private let noah = UUID()
-
   @Test(arguments: [
     ("2026-11-16T19:45:00+01:00", SleepKind.night, String?("2026-11-17T04:00:00+01:00")),
     ("2026-11-17T02:10:00+01:00", .night, "2026-11-17T04:00:00+01:00"),

@@ -3,8 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct SleepProblemTests {
-  private let mila = UUID()
-
   @Test func eachProblemExplainsWhyTheSleepCannotSave() {
     #expect(
       SleepProblem.tooShort.text(childName: "Mila", in: amsterdam)

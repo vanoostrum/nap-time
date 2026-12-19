@@ -3,8 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct SleepFormTimeTests {
-  private let now = date("2026-06-21T10:00:00+02:00")
-
   @Test func aFormTimeShowsTheDayAndTheTime() {
     #expect(SleepFormTime.text(date("2026-06-20T19:45:00+02:00"), in: amsterdam) == "Sat 20 Jun · 19:45")
     #expect(SleepFormTime.text(date("2026-06-21T09:00:00+02:00"), in: amsterdam) == "Sun 21 Jun · 09:00")

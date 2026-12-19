@@ -3,8 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct ChildRowTests {
-  private let today = CalendarDate(year: 2026, month: 6, day: 21)!
-
   @Test func theRowTextGivesTheAgeAndTheRange() {
     #expect(ChildRow.text(birthDate: CalendarDate(year: 2025, month: 3, day: 12)!, today: today) == "1 year · 11–14 h")
     #expect(ChildRow.text(birthDate: CalendarDate(year: 2022, month: 2, day: 10)!, today: today) == "4 years · 10–13 h")
