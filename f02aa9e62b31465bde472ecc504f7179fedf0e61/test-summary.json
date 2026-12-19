@@ -1,0 +1,7 @@
+{
+  "result": "Passed",
+  "failedTests": [],
+  "retriedTests": [
+    "ChartsFlowTests/testAddASleepOnTheCurrentWeekOpensTheSleepForm()"
+  ]
+}
