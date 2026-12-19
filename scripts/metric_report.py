@@ -40,7 +40,7 @@ MIN_TOKENS = "50"
 NEW = "—"
 METRICS = ("complexity", "crap", "duplication", "file length")
 SKIPPED_EVERYWHERE = (".build", "DerivedData")
-SWIFTLINT_CONFIG = "only_rules: [cyclomatic_complexity]\ncyclomatic_complexity: {warning: 1}\n"
+SWIFTLINT_CONFIG = "only_rules: [cyclomatic_complexity]\ncyclomatic_complexity: {warning: 0}\n"
 COMPLEXITY_MESSAGE = re.compile(r"currently complexity is (\d+)")
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 STACKS_PAIR = re.compile(r"`(.+?)` → `(.+?)`")
@@ -212,7 +212,11 @@ def measure(root, paths, found, gaps):
 
 
 def measure_complexity(root, files, found, tree):
-    """Set the complexity of each function from SwiftLint; a function with no message has 1."""
+    """Set the complexity of each function: SwiftLint's count of its branch points plus 1, its McCabe count.
+
+    With the warning at 0, SwiftLint gives a message for each function with a branch point, so a function
+    with no message has no branch point and keeps complexity 1.
+    """
     if not files:
         return
     with tempfile.TemporaryDirectory() as tmp:
@@ -234,7 +238,7 @@ def measure_complexity(root, files, found, tree):
         functions = tree.functions.get(relative(root, message.get("file") or ""), [])
         owner = [f for f in functions if f.start <= message.get("line", 0) <= f.line]
         if value and owner:
-            owner[-1].complexity = int(value[1])
+            owner[-1].complexity = int(value[1]) + 1
 
 
 def measure_crap(root, found, tree):
