@@ -3,12 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct SleepSaveRuleTests {
-  private let mila = UUID()
-
-  private let noah = UUID()
-
-  private let now = date("2026-06-21T10:00:00+02:00")
-
   @Test func aSleepOf59SecondsIsTooShortAnd60SecondsIsNot() {
     let start = date("2026-06-21T09:00:00+02:00")
     #expect(problem(endedSleep(start, start.addingTimeInterval(59))) == .tooShort)
@@ -141,8 +135,8 @@ import Testing
     #expect(problem(woke, others: [running]) == nil)
   }
 
-  private func problem(_ sleep: Sleep, others: [Sleep] = [], now: Date? = nil) -> SleepProblem? {
-    SleepSaveRule.problem(of: sleep, among: others, now: now ?? self.now)
+  private func problem(_ sleep: Sleep, others: [Sleep] = [], now instant: Date? = nil) -> SleepProblem? {
+    SleepSaveRule.problem(of: sleep, among: others, now: instant ?? now)
   }
 
   private func endedSleep(_ start: Date, _ end: Date, kind: SleepKind = .nap) -> Sleep {

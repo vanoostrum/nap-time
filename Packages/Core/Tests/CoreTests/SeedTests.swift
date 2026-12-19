@@ -4,8 +4,6 @@ import Testing
 @testable import Core
 
 @Suite struct SeedTests {
-  private let executable = "/path/to/NapTime"
-
   @Test func seedIsNoneByDefault() throws {
     let mode = try LaunchArguments.parse([executable, "--test-mode"])
     #expect(mode == .test(.standard))

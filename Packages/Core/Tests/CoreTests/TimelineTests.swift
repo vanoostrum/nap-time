@@ -4,14 +4,6 @@ import Testing
 @testable import Core
 
 @Suite struct TimelineTests {
-  private let child = UUID()
-
-  /// Mila's birthdate: 1 year old in November 2026, so 11–14 h.
-  private let mila = CalendarDate(year: 2025, month: 3, day: 12)!
-
-  /// Sunday 8 November 2026, 19:30: the week of Mon 2 – Sun 8 Nov has ended.
-  private let sundayEvening = "2026-11-08T19:30:00+01:00"
-
   @Test func aSleepInsideOneDayIsOneSegmentAtItsClockTime() {
     let night = ended("2026-11-02T20:54:00+01:00", "2026-11-03T06:12:00+01:00", .night, childID: child)
     let nap = ended("2026-11-03T13:30:00+01:00", "2026-11-03T14:24:00+01:00", childID: child)
@@ -58,7 +50,7 @@ import Testing
     let segments = Timeline.segments(on: sunday, sleeps: [night], now: now, in: amsterdam)
     #expect(isClose(segments[0].from, 2))
     #expect(isClose(segments[0].length, 11))
-    let sheet = DaySheet(sleepDay: sunday, sleeps: [night], birthDate: mila, now: now, in: amsterdam)
+    let sheet = DaySheet(sleepDay: sunday, sleeps: [night], birthDate: milasBirthDate, now: now, in: amsterdam)
     #expect(sheet.summary == "12 h 00 m slept in total")
     #expect(sheet.items[0].duration == "12 h 00 m")
   }

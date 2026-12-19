@@ -27,6 +27,7 @@ RULE_SECTIONS = {
         "One installer for pinned release tools.",
         "Python scripts use the standard library.",
         "One git helper for scripts.",
+        "One home for shared test helpers.",
     ],
 }
 # Each `## In CLAUDE.md` bullet, with a phrase that its CLAUDE.md line holds.

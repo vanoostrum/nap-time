@@ -3,10 +3,6 @@ import Foundation
 import Testing
 
 @Suite struct ChildStatusTests {
-  private let child = UUID()
-  private let mila = UUID()
-  private let now = date("2026-06-21T10:00:00+02:00")
-
   /// At 21:56 on 21 June the sunset phase runs, and a running night follows the sun.
   @Test func aRunningNightShowsItsWholeDurationAndTheSkyOfTheSun() {
     let status = ChildStatus(

@@ -4,8 +4,6 @@ import Testing
 @testable import Core
 
 @Suite struct SleptTodayTests {
-  private let child = UUID()
-
   /// Criterion 6 and review focus 5.
   @Test func sleptTodayCountsASleepAcross18WholeForTheDayItStartsIn() {
     // A nap from 17:00 to 18:30 counts 1 h 30 m for 21 June, and nothing for 22 June.

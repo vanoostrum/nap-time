@@ -4,7 +4,6 @@ import Testing
 @testable import Core
 
 @Suite struct SleepDayTests {
-  private let utc = TimeZone(identifier: "UTC")!
   @Test func aSleepDayIsNamedAfterTheDateItEndsOn() {
     #expect(SleepDay(containing: date("2026-06-21T17:59:59+02:00"), in: amsterdam).name == day(2026, 6, 21))
     #expect(SleepDay(containing: date("2026-06-21T18:00:00+02:00"), in: amsterdam).name == day(2026, 6, 22))

@@ -4,8 +4,6 @@ import Testing
 @testable import Core
 
 @Suite struct LaunchArgumentsTests {
-  private let executable = "/path/to/NapTime"
-
   @Test func noArgumentsGiveTheNormalMode() throws {
     let mode = try LaunchArguments.parse([executable])
     #expect(mode == .normal)

@@ -19,6 +19,7 @@ Nap Time's project rules. The project rules win over the `swift-ios` profile and
 - **One installer for pinned release tools.** A script in `scripts/` that downloads a pinned release asset fetches it and checks its SHA-256 through one shared helper in `scripts/`, and does not repeat the download and checksum steps. Source: lesson, https://github.com/vanoostrum/nap-time/pull/48
 - **Python scripts use the standard library.** A Python script in `scripts/` imports only the Python standard library and other scripts in `scripts/`, and its tests are `test_*.py` files in `scripts/` that `python3 -m unittest discover -s scripts` runs. Source: `scripts/ci_changes.py`, `scripts/test_ci_changes.py`, `scripts/verify.sh`.
 - **One git helper for scripts.** A script in `scripts/` runs git and turns paths repo-relative through the helpers in `scripts/git_files.py`, and does not define its own `git()` or path helper. A test helper that only adds the test identity to `git_files.git` meets this rule. One exception runs git directly: `test_release_workflow.py`, whose test sets `user.useConfigOnly` on purpose to show that the release step must set its own identity. Source: lesson, https://github.com/vanoostrum/nap-time/pull/35
+- **One home for shared test helpers.** A helper that two Core test files need lives in `Packages/Core/Tests/CoreTests/Sleep+Fixtures.swift`, not as a private copy in each file. Source: lesson, https://github.com/vanoostrum/nap-time/pull/40
 
 ## In CLAUDE.md
 

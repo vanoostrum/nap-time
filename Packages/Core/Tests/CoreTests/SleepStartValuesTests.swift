@@ -4,9 +4,6 @@ import Testing
 @testable import Core
 
 @Suite struct SleepStartValuesTests {
-  private let child = UUID()
-  private let now = date("2026-06-21T10:00:00+02:00")
-
   @Test func onTheCurrentDayTheStartValuesComeFromNow() {
     let now = date("2026-11-11T10:07:00+01:00")
     let values = DaySheet.startValues(on: SleepDay(containing: now, in: amsterdam), now: now, in: amsterdam)

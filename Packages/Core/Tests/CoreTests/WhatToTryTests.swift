@@ -4,22 +4,14 @@ import Testing
 @testable import Core
 
 @Suite struct WhatToTryTests {
-  private let child = UUID()
-
-  /// Mila's birthdate: 1 year old in November 2026, so 11–14 h.
-  private let mila = CalendarDate(year: 2025, month: 3, day: 12)!
-
   /// The week Mon 2 – Sun 8 Nov 2026.
   private let week = Week(containing: SleepDay(named: CalendarDate(year: 2026, month: 11, day: 2)!))
-
-  /// Sunday evening, after the week has ended.
-  private let sundayEvening = date("2026-11-08T19:30:00+01:00")
 
   private static let window = BedtimeWindow(
     start: TimeOfDay(hour: 19, minute: 10), end: TimeOfDay(hour: 19, minute: 40))
 
   @Test func theWeekSeedGivesTheBedtimeTipAndTheWindowOfTheGallery() throws {
-    let card = try #require(whatToTry(sleeps: seedSleeps(.week, childIDs: [0: child]), now: sundayEvening))
+    let card = try #require(whatToTry(sleeps: seedSleeps(.week, childIDs: [0: child]), now: date(sundayEvening)))
     guard case .tip(.bedtimesVary(let distance)) = card.content else {
       Issue.record("Expected the bedtime tip, got \(card.content)")
       return
@@ -44,7 +36,7 @@ import Testing
     let card = try #require(
       WhatToTry(
         week: Week.current(now: now, in: amsterdam), sleeps: seedSleeps(.weekToday, childIDs: [0: child]),
-        birthDate: mila, now: now,
+        birthDate: milasBirthDate, now: now,
         in: amsterdam))
     #expect(card.content == .keepLogging(countedDays: 2))
     #expect(card.window == nil)
@@ -61,14 +53,16 @@ import Testing
     let current = Week.current(now: now, in: amsterdam)
     let threeDays = try #require(
       WhatToTry(
-        week: current, sleeps: seedSleeps(.weekToday, childIDs: [0: child]), birthDate: mila, now: now, in: amsterdam))
+        week: current, sleeps: seedSleeps(.weekToday, childIDs: [0: child]), birthDate: milasBirthDate, now: now,
+        in: amsterdam))
     #expect(threeDays.content == .keepLogging(countedDays: 3))
     #expect(threeDays.message(name: "Mila").bold == "3 of 4 days so far.")
 
     let added = sleep("2026-11-11T18:30:00+01:00", "2026-11-11T19:30:00+01:00", .night)
     let fourDays = try #require(
       WhatToTry(
-        week: current, sleeps: seedSleeps(.weekToday, childIDs: [0: child]) + [added], birthDate: mila, now: now,
+        week: current, sleeps: seedSleeps(.weekToday, childIDs: [0: child]) + [added], birthDate: milasBirthDate,
+        now: now,
         in: amsterdam))
     guard case .tip = fourDays.content else {
       Issue.record("Expected a tip, got \(fourDays.content)")
@@ -81,20 +75,22 @@ import Testing
     let week = Week.opening(now: now, in: amsterdam)
     #expect(week.title == "Mon 15 – Sun 21 Jun")
     let card = try #require(
-      WhatToTry(week: week, sleeps: seedSleeps(.family, childIDs: [0: child]), birthDate: mila, now: now, in: amsterdam)
+      WhatToTry(
+        week: week, sleeps: seedSleeps(.family, childIDs: [0: child]), birthDate: milasBirthDate, now: now,
+        in: amsterdam)
     )
     #expect(card.content == .keepLogging(countedDays: 1))
     #expect(card.message(name: "Mila").bold == "1 of 4 days logged.")
   }
 
   @Test func aWeekWithNoSleepsHasNoCard() {
-    #expect(whatToTry(sleeps: [], now: sundayEvening) == nil)
+    #expect(whatToTry(sleeps: [], now: date(sundayEvening)) == nil)
   }
 
   @Test func threeCountedDaysAskToKeepLoggingAndFourGiveATip() throws {
-    let three = try #require(whatToTry(sleeps: days(6...8), now: sundayEvening))
+    let three = try #require(whatToTry(sleeps: days(6...8), now: date(sundayEvening)))
     #expect(three.content == .keepLogging(countedDays: 3))
-    let four = try #require(whatToTry(sleeps: days(5...8), now: sundayEvening))
+    let four = try #require(whatToTry(sleeps: days(5...8), now: date(sundayEvening)))
     #expect(four.content == .tip(.praise(inRange: 4, counted: 4)))
   }
 
@@ -106,18 +102,18 @@ import Testing
 
   @Test func bedtimesThatMoveExactly30MinutesGiveNoBedtimeTip() throws {
     let sleeps = days(5...8, bedtimes: ["19:00", "20:00", "19:00", "20:00"])
-    #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.praise(inRange: 4, counted: 4)))
+    #expect(whatToTry(sleeps: sleeps, now: date(sundayEvening))?.content == .tip(.praise(inRange: 4, counted: 4)))
   }
 
   @Test func bedtimesThatMoveJustOver30MinutesGiveTheBedtimeTip() throws {
     let sleeps = days(5...8, bedtimes: ["19:00", "20:01", "19:00", "20:01"])
-    #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.bedtimesVary(distance: 30.5 * 60)))
+    #expect(whatToTry(sleeps: sleeps, now: date(sundayEvening))?.content == .tip(.bedtimesVary(distance: 30.5 * 60)))
   }
 
   @Test func bedtimesVaryComesBeforeTooLittle() throws {
     // 20:30 to 06:30 and 22:00 to 06:30, with a 1 h nap: 11 h and 9 h 30 m, so below 11 h on average.
     let sleeps = days(5...8, bedtimes: ["20:30", "22:00", "20:30", "22:00"], nap: ("13:00", "14:00"))
-    guard case .tip(.bedtimesVary) = try #require(whatToTry(sleeps: sleeps, now: sundayEvening)).content else {
+    guard case .tip(.bedtimesVary) = try #require(whatToTry(sleeps: sleeps, now: date(sundayEvening))).content else {
       Issue.record("Expected the bedtime tip")
       return
     }
@@ -126,27 +122,27 @@ import Testing
   @Test func tooLittleComesBeforeTheLateNap() throws {
     // 21:30 to 06:30 with a nap from 16:00 to 17:00: 10 h, and the late nap would also apply.
     let sleeps = days(5...8, bedtimes: Array(repeating: "21:30", count: 4), nap: ("16:00", "17:00"))
-    #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.tooLittle(average: 10 * 3600)))
+    #expect(whatToTry(sleeps: sleeps, now: date(sundayEvening))?.content == .tip(.tooLittle(average: 10 * 3600)))
   }
 
   @Test func tooMuchComesBeforeTheLateNap() throws {
     let sleeps = days(5...8, bedtimes: Array(repeating: "18:00", count: 4), nap: ("13:00", "17:00"))
-    #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.tooMuch(average: 16.5 * 3600)))
+    #expect(whatToTry(sleeps: sleeps, now: date(sundayEvening))?.content == .tip(.tooMuch(average: 16.5 * 3600)))
   }
 
   @Test func theLateNapComesBeforePraise() throws {
     let sleeps = days(5...8, nap: ("16:00", "17:30"))
-    #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.lateNap(days: 4)))
+    #expect(whatToTry(sleeps: sleeps, now: date(sundayEvening))?.content == .tip(.lateNap(days: 4)))
   }
 
   @Test func aLateNapOnOneDayGivesPraise() throws {
     let sleeps = days(5...7) + days(8...8, nap: ("16:00", "17:30"))
-    #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.praise(inRange: 4, counted: 4)))
+    #expect(whatToTry(sleeps: sleeps, now: date(sundayEvening))?.content == .tip(.praise(inRange: 4, counted: 4)))
   }
 
   @Test func aLateNapOnTwoDaysGivesTheLateNapTip() throws {
     let sleeps = days(5...6) + days(7...8, nap: ("16:00", "17:30"))
-    #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.lateNap(days: 2)))
+    #expect(whatToTry(sleeps: sleeps, now: date(sundayEvening))?.content == .tip(.lateNap(days: 2)))
   }
 
   @Test func aChildUnder1GetsNoLateNapTipAndTheBabyTip() throws {
@@ -154,7 +150,7 @@ import Testing
     // 12–16 h: 19:30 to 06:30 with a 1 h 30 m nap is 12 h 30 m.
     let sleeps = days(5...6) + days(7...8, nap: ("16:00", "17:30"))
     let card = try #require(
-      WhatToTry(week: week, sleeps: sleeps, birthDate: baby, now: sundayEvening, in: amsterdam))
+      WhatToTry(week: week, sleeps: sleeps, birthDate: baby, now: date(sundayEvening), in: amsterdam))
     #expect(card.content == .tip(.praise(inRange: 4, counted: 4)))
     #expect(card.generalTips[2] == "Follow the same steps every night, like a bath, a feed, and a song.")
   }
@@ -165,7 +161,7 @@ import Testing
     // 19:30 to 06:30 with a nap from 16:00 to 17:00: 12 h, in 11–14 h but not in 12–16 h on Monday.
     let sleeps = days(2...8, nap: ("16:00", "17:00"))
     let card = try #require(
-      WhatToTry(week: week, sleeps: sleeps, birthDate: birthday, now: sundayEvening, in: amsterdam))
+      WhatToTry(week: week, sleeps: sleeps, birthDate: birthday, now: date(sundayEvening), in: amsterdam))
     #expect(card.range == RecommendedRange(birthDate: birthday, on: week.sunday.name))
     #expect(card.range.description == "11–14 h")
     #expect(card.isUnderOne == false)
@@ -194,19 +190,20 @@ import Testing
     let gapWeek = Week(containing: SleepDay(named: day(2027, 3, 27)))
     let card = try #require(
       WhatToTry(
-        week: gapWeek, sleeps: early + late, birthDate: mila, now: date("2027-03-28T20:00:00+02:00"), in: amsterdam))
+        week: gapWeek, sleeps: early + late, birthDate: milasBirthDate, now: date("2027-03-28T20:00:00+02:00"),
+        in: amsterdam))
     #expect(card.content == .tip(.lateNap(days: 2)))
   }
 
   /// A usual bedtime of 19:47:30 counts as 19:50, so a nap that ends at 16:50 is not late.
   @Test func aNapThatEnds3HoursBeforeTheRoundedBedtimeIsNotLate() throws {
     let sleeps = days(5...8, bedtimes: ["19:45", "19:50", "19:45", "19:50"], nap: ("15:20", "16:50"))
-    #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.praise(inRange: 4, counted: 4)))
+    #expect(whatToTry(sleeps: sleeps, now: date(sundayEvening))?.content == .tip(.praise(inRange: 4, counted: 4)))
   }
 
   @Test func aNapThatEndsAMinuteLaterIsLate() throws {
     let sleeps = days(5...8, bedtimes: ["19:45", "19:50", "19:45", "19:50"], nap: ("15:21", "16:51"))
-    #expect(whatToTry(sleeps: sleeps, now: sundayEvening)?.content == .tip(.lateNap(days: 4)))
+    #expect(whatToTry(sleeps: sleeps, now: date(sundayEvening))?.content == .tip(.lateNap(days: 4)))
   }
 
   /// A day's last nap is the latest that starts inside it, with its real end, also after 18:00.
@@ -219,7 +216,7 @@ import Testing
       sleep("2026-11-05T16:00:00+01:00", "2026-11-05T17:00:00+01:00", .nap),
     ]
     // Tuesday and Thursday are late. Wednesday is not: Tuesday's nap is not a nap of Wednesday.
-    #expect(whatToTry(sleeps: nights + naps, now: sundayEvening)?.content == .tip(.lateNap(days: 2)))
+    #expect(whatToTry(sleeps: nights + naps, now: date(sundayEvening))?.content == .tip(.lateNap(days: 2)))
   }
 
   /// Review focus 3.
@@ -232,7 +229,7 @@ import Testing
       ]
     }
     let card = try #require(
-      WhatToTry(week: week, sleeps: naps, birthDate: two, now: sundayEvening, in: amsterdam))
+      WhatToTry(week: week, sleeps: naps, birthDate: two, now: date(sundayEvening), in: amsterdam))
     #expect(card.content == .tip(.tooLittle(average: 2 * 3600)))
     #expect(card.window == nil)
     #expect(
@@ -241,28 +238,29 @@ import Testing
   }
 
   @Test func theWindowStartsFromTheRoundedWakeUpTime() throws {
-    let range = RecommendedRange(birthDate: mila, on: week.sunday.name)
+    let range = RecommendedRange(birthDate: milasBirthDate, on: week.sunday.name)
     let window = try #require(
       BedtimeWindow(wakeUp: TimeOfDay(hour: 6, minute: 27, second: 30), range: range, averageNap: 93 * 60))
     #expect(window == BedtimeWindow(start: TimeOfDay(hour: 19, minute: 20), end: TimeOfDay(hour: 19, minute: 50)))
   }
 
   @Test func noWakeUpTimeGivesNoWindow() {
-    let range = RecommendedRange(birthDate: mila, on: week.sunday.name)
+    let range = RecommendedRange(birthDate: milasBirthDate, on: week.sunday.name)
     #expect(BedtimeWindow(wakeUp: nil, range: range, averageNap: 0) == nil)
   }
 
   /// Criterion 7.
   @Test func aNapAcross1800AddsWholeToTheDayItStartsIn() throws {
     let nap = sleep("2026-11-03T17:00:00+01:00", "2026-11-03T18:30:00+01:00", .nap)
-    #expect(BedtimeWindow.averageNap(of: [nap], on: [tuesday3November], now: sundayEvening, in: amsterdam) == 5400)
-    #expect(BedtimeWindow.averageNap(of: [nap], on: [wednesday4November], now: sundayEvening, in: amsterdam) == 0)
+    #expect(
+      BedtimeWindow.averageNap(of: [nap], on: [tuesday3November], now: date(sundayEvening), in: amsterdam) == 5400)
+    #expect(BedtimeWindow.averageNap(of: [nap], on: [wednesday4November], now: date(sundayEvening), in: amsterdam) == 0)
     #expect(
       BedtimeWindow.averageNap(
-        of: [nap], on: [tuesday3November, wednesday4November], now: sundayEvening, in: amsterdam) == 2700)
+        of: [nap], on: [tuesday3November, wednesday4November], now: date(sundayEvening), in: amsterdam) == 2700)
 
     // 12 h 30 m minus 45 m is a night of 11 h 45 m, so from 06:30 the ideal bedtime is 18:45.
-    let range = RecommendedRange(birthDate: mila, on: week.sunday.name)
+    let range = RecommendedRange(birthDate: milasBirthDate, on: week.sunday.name)
     let window = BedtimeWindow(wakeUp: TimeOfDay(hour: 6, minute: 30), range: range, averageNap: 2700)
     #expect(window == BedtimeWindow(start: TimeOfDay(hour: 18, minute: 30), end: TimeOfDay(hour: 19, minute: 0)))
   }
@@ -326,12 +324,12 @@ import Testing
   }
 
   private func whatToTry(sleeps: [Sleep], now: Date) -> WhatToTry? {
-    WhatToTry(week: week, sleeps: sleeps, birthDate: mila, now: now, in: amsterdam)
+    WhatToTry(week: week, sleeps: sleeps, birthDate: milasBirthDate, now: now, in: amsterdam)
   }
 
   private func message(_ content: WhatToTry.Content, window: BedtimeWindow? = window) -> WhatToTry.Message {
     WhatToTry.message(
-      content, window: window, range: RecommendedRange(birthDate: mila, on: week.sunday.name),
+      content, window: window, range: RecommendedRange(birthDate: milasBirthDate, on: week.sunday.name),
       isCurrentWeek: false, name: "Mila")
   }
 
