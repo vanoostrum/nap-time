@@ -35,9 +35,8 @@ CLONE = textwrap.dedent(
     let empty = check ? label : ""
     """
 )
-# The complexity values below are SwiftLint 0.65.1's: two `if` statements give 2, three give 3. A function
-# that SwiftLint gives no message, such as one with a single `if`, has complexity 1, as the swift-ios profile
-# says, so each function here has at least two, and a value of 1 cannot pass by accident.
+# The complexity values below are McCabe counts, SwiftLint 0.65.1's count plus 1, as the swift-ios profile
+# says: two `if` statements give 3, and three give 4. A function with no branch point has complexity 1.
 PACKAGE = textwrap.dedent(
     """\
     // swift-tools-version:6.0
@@ -331,19 +330,19 @@ class PullRequestTests(unittest.TestCase):
 
     def test_a_changed_function_keeps_its_base_value_after_it_moved_down(self):
         where = "Packages/Lib/Sources/Lib/Lib.swift:Lib.unused(_:)"
-        self.assertEqual(row(self.lines, "complexity", where), ["complexity", where, "2", "3"])
+        self.assertEqual(row(self.lines, "complexity", where), ["complexity", where, "3", "4"])
 
     def test_an_untouched_function_that_only_moved_has_no_row(self):
         self.assertIsNone(row(self.lines, "complexity", "Packages/Lib/Sources/Lib/Lib.swift:Lib.sign(_:)"))
 
     def test_a_new_function_has_no_base(self):
         where = "Packages/Lib/Sources/Lib/Lib.swift:clamp(_:)"
-        self.assertEqual(row(self.lines, "complexity", where), ["complexity", where, "—", "2"])
+        self.assertEqual(row(self.lines, "complexity", where), ["complexity", where, "—", "3"])
 
     def test_crap_of_a_function_that_no_test_runs_counts_it_uncovered(self):
-        # complexity² × (1 − 0)³ + complexity, with complexity 2 at the base and 3 at the head.
+        # complexity² × (1 − 0)³ + complexity, with complexity 3 at the base and 4 at the head.
         where = "Packages/Lib/Sources/Lib/Lib.swift:Lib.unused(_:)"
-        self.assertEqual(row(self.lines, "crap", where), ["crap", where, "6.0", "12.0"])
+        self.assertEqual(row(self.lines, "crap", where), ["crap", where, "12.0", "20.0"])
 
     def test_crap_rows_cover_package_sources_and_ios_files_with_coverage(self):
         # The repo has no origin, so App/ has no coverage: it gets no crap row.
@@ -373,7 +372,7 @@ class FailedTestsTests(ReportCase):
         self.assertEqual(code, 0)
         self.assertIn("Not measured: crap — tests failed at head", lines, lines)
         where = "Packages/Lib/Sources/Lib/Lib.swift:Lib.sign(_:)"
-        self.assertEqual(row(lines, "complexity", where), ["complexity", where, "2", "2"])
+        self.assertEqual(row(lines, "complexity", where), ["complexity", where, "3", "3"])
         self.assertEqual([cells for cells in rows(lines) if cells[0] == "crap"], [])
 
     def test_failed_tests_and_missing_ios_coverage_join_both_reasons_in_one_line(self):
@@ -390,6 +389,32 @@ class FailedTestsTests(ReportCase):
         )  # fmt: skip
 
 
+# A function with no branch point, and one with one `if`.
+BRANCHES = textwrap.dedent(
+    """\
+    func straight(_ value: Int) -> Int {
+      return value
+    }
+
+    func once(_ value: Int) -> Int {
+      if value < 0 { return 0 }
+      return value
+    }
+    """
+)
+
+
+@needs_swift
+class ComplexityTests(ReportCase):
+    def test_complexity_is_the_mccabe_count_of_branch_points_plus_1(self):
+        self.repo.write("App/Branches.swift", BRANCHES)
+        self.repo.commit()
+        _, lines = self.repo.report("--codebase")
+        no_branch, one_if = 1, 2
+        self.assertEqual(row(lines, "complexity", "App/Branches.swift:straight(_:)")[2], str(no_branch))
+        self.assertEqual(row(lines, "complexity", "App/Branches.swift:once(_:)")[2], str(one_if))
+
+
 @needs_swift
 class CodebaseTests(ReportCase):
     def test_the_codebase_form_finds_its_tools_with_a_minimal_path(self):
@@ -404,14 +429,14 @@ class CodebaseTests(ReportCase):
             lines,
         )  # fmt: skip
         sign = "Packages/Lib/Sources/Lib/Lib.swift:Lib.sign(_:)"
-        self.assertEqual(row(lines, "complexity", sign), ["complexity", sign, "2"])
+        self.assertEqual(row(lines, "complexity", sign), ["complexity", sign, "3"])
         # Both tests run sign(_:), so it is fully covered: its CRAP score is its complexity.
-        self.assertEqual(row(lines, "crap", sign), ["crap", sign, "2.0"])
+        self.assertEqual(row(lines, "crap", sign), ["crap", sign, "3.0"])
         self.assertEqual(row(lines, "complexity", "App/Model.swift:Model.name()"), ["complexity", "App/Model.swift:Model.name()", "1"])
         self.assertTrue(all(re.match(r"\d", cells[2]) for cells in rows(lines)))
 
 
-# An iOS file of App with one function of complexity 2 on lines 2 to 6.
+# An iOS file of App with one function of complexity 3 on lines 2 to 6.
 SCREEN = textwrap.dedent(
     """\
     struct Screen {
@@ -423,11 +448,11 @@ SCREEN = textwrap.dedent(
     }
     """
 )
-# The same function with a third `if`: complexity 3 on lines 2 to 7.
+# The same function with a third `if`: complexity 4 on lines 2 to 7.
 SCREEN_3 = SCREEN.replace('    return "+"\n', '    if value > 9 { return "9" }\n    return "+"\n')
 LABEL = "App/Screen.swift:Screen.label(_:)"
-# complexity² × (1 − covered share)³ + complexity, with complexity 2: half covered, none, and all.
-HALF, NONE, ALL = "2.5", "6.0", "2.0"
+# complexity² × (1 − covered share)³ + complexity, with complexity 3: half covered, none, and all.
+HALF, NONE, ALL = "4.1", "12.0", "3.0"
 
 
 def entry(repo, path, executable, covered, commit="HEAD"):
@@ -520,7 +545,7 @@ class IOSCodebaseTests(ReportCase):
         code, lines = self.repo.report("--codebase", "--branch", "feature")
         self.assertEqual(code, 0)
         self.assertEqual([cells for cells in rows(lines) if cells[0] == "crap"], [])
-        self.assertEqual(row(lines, "complexity", LABEL), ["complexity", LABEL, "2"])
+        self.assertEqual(row(lines, "complexity", LABEL), ["complexity", LABEL, "3"])
         self.assertEqual(row(lines, "file length", "App/Screen.swift"), ["file length", "App/Screen.swift", "7"])
         self.assertEqual(
             crap_line(lines),
@@ -559,8 +584,8 @@ class IOSPullRequestTests(ReportCase):
         self.origin.screenshots([entry(self.repo, "App/Screen.swift", [2, 3, 4, 5, 6], [])])
         code, lines = self.report()
         self.assertEqual(code, 0)
-        # Head: complexity 3, no line covered: 9 + 3.
-        self.assertEqual(row(lines, "crap", LABEL), ["crap", LABEL, HALF, "12.0"])
+        # Head: complexity 4, no line covered: 16 + 4.
+        self.assertEqual(row(lines, "crap", LABEL), ["crap", LABEL, HALF, "20.0"])
         self.assertIsNone(crap_line(lines), lines)
 
     def test_a_renamed_file_takes_its_base_from_the_old_path(self):
@@ -586,7 +611,7 @@ class IOSPullRequestTests(ReportCase):
         code, lines = self.report()
         self.assertEqual(code, 0)
         self.assertIsNone(row(lines, "crap", LABEL))
-        self.assertEqual(row(lines, "complexity", LABEL), ["complexity", LABEL, "2", "3"])
+        self.assertEqual(row(lines, "complexity", LABEL), ["complexity", LABEL, "3", "4"])
         self.assertEqual(
             crap_line(lines),
             f"Not measured: crap — no iOS coverage for App/ at {short(self.repo.head())} (no branch screenshots/feature)",
