@@ -10,6 +10,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CORE_TESTS = ROOT / "Packages" / "Core" / "Tests" / "CoreTests"
 CLOSING = {"(": ")", "[": "]", "{": "}"}
 POSTFIX = {"!", "?"}
+# The characters of an operator token that closes a generic type, such as `>` or `>?`, or that is a postfix `!` or `?`.
+ENDS_A_TYPE = {">", "!", "?"}
 
 
 def declaration_end(toks, k):
@@ -39,9 +41,15 @@ def goes_on(last, next_):
     """Whether the declaration goes on past the line that ends with `last`, onto the line of `next_`.
 
     It goes on into a body or closure, after a binary operator such as `=` at the end of the line, and into a
-    line that starts with an operator such as `.`. A postfix `!` or `?` ends no line.
+    line that starts with an operator such as `.`. A line that ends a type or a value goes on into nothing:
+    the `>` of a generic type, alone or with a postfix `!` or `?`, and a postfix `...`.
     """
-    return next_.text == "{" or any(is_operator(tok) and tok.text not in POSTFIX for tok in (last, next_))
+    ends_a_value = set(last.text) <= ENDS_A_TYPE or last.text == "..."
+    return (
+        next_.text == "{"
+        or (is_operator(last) and not ends_a_value)
+        or (is_operator(next_) and next_.text not in POSTFIX)
+    )
 
 
 def is_operator(tok):
@@ -148,6 +156,29 @@ class SharedTestHelperTests(unittest.TestCase):
     def test_a_one_line_declaration_ends_at_its_own_line(self):
         helper = '  private let utc = TimeZone(identifier: "UTC")!\n  private let next = 1\n'
         self.assertEqual(private_declarations(helper), ['let utc = TimeZone(identifier: "UTC")!', "let next = 1"])
+
+    def test_a_line_that_ends_a_type_or_a_value_ends_its_declaration(self):
+        for line in [
+            "private var ids: Set<String>",
+            "private var ids: Set<String>?",
+            "private var ids: Set<String>!",
+            "private typealias Pair = Dictionary<String, Int>",
+            "private let range = 0...",
+        ]:
+            with self.subTest(line=line):
+                self.assertEqual(
+                    private_declarations(f"  {line}\n  private let next = 1\n"),
+                    [line.removeprefix("private "), "let next = 1"],
+                )
+
+    def test_a_copy_that_ends_with_a_generic_type_is_found(self):
+        self.assertEqual(
+            copies_of({
+                "A.swift": "  private var ids: Set<String>\n  private let a = 1\n",
+                "B.swift": "  private var ids: Set<String>\n  private let b = 2\n",
+            }),
+            {"var ids: Set<String>": ["A.swift", "B.swift"]},
+        )
 
 
 def copies_of(sources):
