@@ -12,7 +12,7 @@ import Testing
   @Test("The status line opens the running sleep, and saving keeps it running")
   func theStatusLineOpensTheRunningSleep() {
     let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
-    let tonight = running(from: "2026-06-21T19:42:00+02:00")
+    let tonight = runningSleep("2026-06-21T19:42:00+02:00", .night, childID: mila)
     #expect(SleepFormMode.statusLine(childSleeps: [lastNight, tonight]) == .runningStart(tonight))
   }
 
@@ -33,7 +33,7 @@ import Testing
 
   @Test("While a sleep runs, the sleep link is \"Woke earlier?\" for that sleep")
   func theSleepLinkWhileASleepRunsIsWokeEarlier() {
-    let tonight = running(from: "2026-06-21T19:42:00+02:00")
+    let tonight = runningSleep("2026-06-21T19:42:00+02:00", .night, childID: mila)
     let mode = SleepFormMode.sleepLink(childID: mila, childSleeps: [tonight], now: now, in: amsterdam)
     #expect(mode == .wokeEarlier(tonight))
   }
@@ -50,7 +50,7 @@ import Testing
 
   @Test("Editing a running sleep keeps it running, and editing an ended sleep can delete it")
   func editingFollowsWhetherTheSleepRuns() {
-    let tonight = running(from: "2026-06-21T19:42:00+02:00")
+    let tonight = runningSleep("2026-06-21T19:42:00+02:00", .night, childID: mila)
     let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
     #expect(SleepFormMode.editing(tonight) == .runningStart(tonight))
     #expect(SleepFormMode.editing(lastNight) == .edit(lastNight))
@@ -81,7 +81,7 @@ import Testing
 
   @Test("\"Woke earlier?\" starts with the wake-up at now without its seconds, because the pickers are to the minute")
   func wokeEarlierDropsTheSeconds() {
-    let tonight = running(from: "2026-06-21T19:42:00+02:00")
+    let tonight = runningSleep("2026-06-21T19:42:00+02:00", .night, childID: mila)
     let form = SleepFormMode.wokeEarlier(tonight).startValues(now: now, in: amsterdam)
     #expect(form.sleepID == tonight.id)
     #expect(form.fellAsleep == tonight.start)
@@ -91,7 +91,7 @@ import Testing
 
   @Test("Editing the running sleep starts with no wake-up, so the sleep keeps running")
   func editingTheRunningSleepHasNoWakeUp() {
-    let tonight = running(from: "2026-06-21T19:42:00+02:00")
+    let tonight = runningSleep("2026-06-21T19:42:00+02:00", .night, childID: mila)
     let form = SleepFormMode.runningStart(tonight).startValues(now: now, in: amsterdam)
     #expect(form.sleepID == tonight.id)
     #expect(form.fellAsleep == tonight.start)
@@ -115,7 +115,7 @@ import Testing
 
   @Test("\"Woke earlier?\" says that the child is awake after the save")
   func wokeEarlierSaysTheChildIsAwakeAfterTheSave() {
-    let tonight = running(from: "2026-06-21T19:42:00+02:00")
+    let tonight = runningSleep("2026-06-21T19:42:00+02:00", .night, childID: mila)
     let hint = SleepFormMode.wokeEarlier(tonight).durationHint(
       start: tonight.start, end: date("2026-06-21T21:56:00+02:00"), now: now, name: "Mila")
     #expect(hint == "2 h 14 m of sleep. Mila is awake after you save.")
@@ -123,15 +123,11 @@ import Testing
 
   @Test("A running sleep counts until now, so far")
   func aRunningSleepCountsUntilNow() {
-    let tonight = running(from: "2026-06-21T19:20:00+02:00")
+    let tonight = runningSleep("2026-06-21T19:20:00+02:00", .night, childID: mila)
     let hint = SleepFormMode.runningStart(tonight).durationHint(
       start: tonight.start, end: nil, now: date("2026-06-21T21:56:00+02:00"), name: "Mila")
     #expect(hint == "2 h 36 m so far")
   }
 
   // MARK: Helpers
-
-  private func running(from start: String) -> Sleep {
-    Sleep(id: UUID(), childID: mila, start: date(start), end: nil, kind: .night)
-  }
 }

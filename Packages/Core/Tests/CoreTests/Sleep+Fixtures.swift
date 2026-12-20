@@ -70,4 +70,4 @@ let noah = UUID()
 let milasBirthDate = day(2025, 3, 12)
 
 /// Mila as a child of the family, born on `milasBirthDate`.
-let milaChild = Child(id: UUID(), name: "Mila", birthDate: milasBirthDate, photo: nil)
+let milaChild = Child(id: mila, name: "Mila", birthDate: milasBirthDate, photo: nil)

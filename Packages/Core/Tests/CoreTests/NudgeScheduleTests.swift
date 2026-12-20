@@ -118,7 +118,7 @@ import Testing
   /// Criterion 9.
   @Test(arguments: ["2026-11-08T17:30:00+01:00", "2026-11-08T18:30:00+01:00"])
   func aRunningNapFrom1730SilencesTonightOnly(now: String) {
-    let sleeps = nightsAt1945 + [runningNap("2026-11-08T17:30:00+01:00")]
+    let sleeps = nightsAt1945 + [runningSleep("2026-11-08T17:30:00+01:00", childID: milaChild.id)]
     let ids = bedtimeIDs(sleeps, now: date(now))
     #expect(!ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-08"))
     #expect(ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-09"))
@@ -142,7 +142,7 @@ import Testing
     #expect(bedtimeIDs(nightsAt1945, now: now).contains(tonight))
     let moved = nap("2026-11-08T17:50:00+01:00", end: "2026-11-08T19:58:00+01:00")
     #expect(bedtimeIDs(nightsAt1945 + [moved], now: now).contains(tonight))
-    let movedRunning = runningNap("2026-11-08T17:50:00+01:00")
+    let movedRunning = runningSleep("2026-11-08T17:50:00+01:00", childID: milaChild.id)
     #expect(!bedtimeIDs(nightsAt1945 + [movedRunning], now: now).contains(tonight))
   }
 
@@ -202,10 +202,8 @@ import Testing
   /// Criterion 13.
   @Test func twoRunningSleepsGiveOneNudgeForTheEarliest() {
     let now = date("2026-11-08T21:00:00+01:00")
-    let early = Sleep(
-      id: UUID(), childID: milaChild.id, start: date("2026-11-08T20:00:00+01:00"), end: nil, kind: .night)
-    let late = Sleep(
-      id: UUID(), childID: milaChild.id, start: date("2026-11-08T20:30:00+01:00"), end: nil, kind: .night)
+    let early = runningSleep("2026-11-08T20:00:00+01:00", .night, childID: milaChild.id)
+    let late = runningSleep("2026-11-08T20:30:00+01:00", .night, childID: milaChild.id)
     #expect(
       nudges([late, early], now: now).map(\.id) == [NudgeID.longSleep(sleepID: early.id)])
     #expect(nudges([late, early], now: now).map(\.fireDate) == [date("2026-11-09T10:00:00+01:00")])
@@ -248,7 +246,7 @@ import Testing
         sleep(child, "2026-11-05T19:45:00+01:00", .night), sleep(child, "2026-11-06T19:45:00+01:00", .night),
         sleep(child, "2026-11-06T23:30:00+01:00", .night), sleep(child, "2026-11-07T19:45:00+01:00", .night),
         sleep(child, "2026-11-07T23:30:00+01:00", .night),
-        Sleep(id: UUID(), childID: child.id, start: date("2026-11-08T11:00:00+01:00"), end: nil, kind: .nap),
+        runningSleep("2026-11-08T11:00:00+01:00", childID: child.id),
       ]
     }
     let each = children.map {
@@ -266,8 +264,7 @@ import Testing
 
   /// Criterion 16.
   @Test func theEndOfSummerTimeKeepsRealHoursAndClockTimes() {
-    let running = Sleep(
-      id: UUID(), childID: milaChild.id, start: date("2026-10-24T20:00:00+02:00"), end: nil, kind: .night)
+    let running = runningSleep("2026-10-24T20:00:00+02:00", .night, childID: milaChild.id)
     let long = nudges([running], now: date("2026-10-24T21:00:00+02:00"))
     #expect(long.map(\.id) == [NudgeID.longSleep(sleepID: running.id)])
     #expect(long.map(\.fireDate) == [date("2026-10-25T09:00:00+01:00")])
@@ -342,11 +339,6 @@ import Testing
     let begin = date(start)
     return Sleep(
       id: UUID(), childID: milaChild.id, start: begin, end: end.map(date) ?? begin.addingTimeInterval(3600), kind: .nap)
-  }
-
-  /// A running nap of Mila.
-  private func runningNap(_ start: String) -> Sleep {
-    Sleep(id: UUID(), childID: milaChild.id, start: date(start), end: nil, kind: .nap)
   }
 
   private func sleep(_ child: Child, _ start: String, _ kind: SleepKind) -> Sleep {

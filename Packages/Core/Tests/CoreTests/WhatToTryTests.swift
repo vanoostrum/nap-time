@@ -58,7 +58,7 @@ import Testing
     #expect(threeDays.content == .keepLogging(countedDays: 3))
     #expect(threeDays.message(name: "Mila").bold == "3 of 4 days so far.")
 
-    let added = sleep("2026-11-11T18:30:00+01:00", "2026-11-11T19:30:00+01:00", .night)
+    let added = ended("2026-11-11T18:30:00+01:00", "2026-11-11T19:30:00+01:00", .night, childID: child)
     let fourDays = try #require(
       WhatToTry(
         week: current, sleeps: seedSleeps(.weekToday, childIDs: [0: child]) + [added], birthDate: milasBirthDate,
@@ -176,16 +176,16 @@ import Testing
     // 7 h of night and a 4 h nap: 11 h.
     let early = (22...25).flatMap { day in
       [
-        sleep("2027-03-\(day)T02:30:00+01:00", "2027-03-\(day)T09:30:00+01:00", .night),
-        sleep("2027-03-\(day)T13:00:00+01:00", "2027-03-\(day)T17:00:00+01:00", .nap),
+        ended("2027-03-\(day)T02:30:00+01:00", "2027-03-\(day)T09:30:00+01:00", .night, childID: child),
+        ended("2027-03-\(day)T13:00:00+01:00", "2027-03-\(day)T17:00:00+01:00", .nap, childID: child),
       ]
     }
     // 5 h of night and a nap of 6 h 45 m or 6 h 15 m: 11 h 45 m and 11 h 15 m.
     let late = [
-      sleep("2027-03-26T02:30:00+01:00", "2027-03-26T07:30:00+01:00", .night),
-      sleep("2027-03-26T17:00:00+01:00", "2027-03-26T23:45:00+01:00", .nap),
-      sleep("2027-03-27T02:30:00+01:00", "2027-03-27T07:30:00+01:00", .night),
-      sleep("2027-03-27T17:00:00+01:00", "2027-03-27T23:15:00+01:00", .nap),
+      ended("2027-03-26T02:30:00+01:00", "2027-03-26T07:30:00+01:00", .night, childID: child),
+      ended("2027-03-26T17:00:00+01:00", "2027-03-26T23:45:00+01:00", .nap, childID: child),
+      ended("2027-03-27T02:30:00+01:00", "2027-03-27T07:30:00+01:00", .night, childID: child),
+      ended("2027-03-27T17:00:00+01:00", "2027-03-27T23:15:00+01:00", .nap, childID: child),
     ]
     let gapWeek = Week(containing: SleepDay(named: day(2027, 3, 27)))
     let card = try #require(
@@ -210,10 +210,10 @@ import Testing
   @Test func theLastNapAcross1800CountsForTheDayItStartsIn() throws {
     let nights = (2...5).map { night(on: $0, bedtime: "19:45") }
     let naps = [
-      sleep("2026-11-02T13:00:00+01:00", "2026-11-02T14:00:00+01:00", .nap),
-      sleep("2026-11-03T16:30:00+01:00", "2026-11-03T18:15:00+01:00", .nap),
-      sleep("2026-11-04T13:00:00+01:00", "2026-11-04T14:00:00+01:00", .nap),
-      sleep("2026-11-05T16:00:00+01:00", "2026-11-05T17:00:00+01:00", .nap),
+      ended("2026-11-02T13:00:00+01:00", "2026-11-02T14:00:00+01:00", .nap, childID: child),
+      ended("2026-11-03T16:30:00+01:00", "2026-11-03T18:15:00+01:00", .nap, childID: child),
+      ended("2026-11-04T13:00:00+01:00", "2026-11-04T14:00:00+01:00", .nap, childID: child),
+      ended("2026-11-05T16:00:00+01:00", "2026-11-05T17:00:00+01:00", .nap, childID: child),
     ]
     // Tuesday and Thursday are late. Wednesday is not: Tuesday's nap is not a nap of Wednesday.
     #expect(whatToTry(sleeps: nights + naps, now: date(sundayEvening))?.content == .tip(.lateNap(days: 2)))
@@ -224,8 +224,8 @@ import Testing
     let two = CalendarDate(year: 2024, month: 6, day: 1)!
     let naps = (5...8).flatMap { day in
       [
-        sleep("2026-11-0\(day)T09:00:00+01:00", "2026-11-0\(day)T10:00:00+01:00", .nap),
-        sleep("2026-11-0\(day)T13:00:00+01:00", "2026-11-0\(day)T14:00:00+01:00", .nap),
+        ended("2026-11-0\(day)T09:00:00+01:00", "2026-11-0\(day)T10:00:00+01:00", .nap, childID: child),
+        ended("2026-11-0\(day)T13:00:00+01:00", "2026-11-0\(day)T14:00:00+01:00", .nap, childID: child),
       ]
     }
     let card = try #require(
@@ -251,7 +251,7 @@ import Testing
 
   /// Criterion 7.
   @Test func aNapAcross1800AddsWholeToTheDayItStartsIn() throws {
-    let nap = sleep("2026-11-03T17:00:00+01:00", "2026-11-03T18:30:00+01:00", .nap)
+    let nap = ended("2026-11-03T17:00:00+01:00", "2026-11-03T18:30:00+01:00", .nap, childID: child)
     #expect(
       BedtimeWindow.averageNap(of: [nap], on: [tuesday3November], now: date(sundayEvening), in: amsterdam) == 5400)
     #expect(BedtimeWindow.averageNap(of: [nap], on: [wednesday4November], now: date(sundayEvening), in: amsterdam) == 0)
@@ -341,17 +341,13 @@ import Testing
     range.enumerated().flatMap { index, day in
       [
         night(on: day, bedtime: bedtimes?[index] ?? "19:30"),
-        sleep("2026-11-0\(day)T\(nap.0):00+01:00", "2026-11-0\(day)T\(nap.1):00+01:00", .nap),
+        ended("2026-11-0\(day)T\(nap.0):00+01:00", "2026-11-0\(day)T\(nap.1):00+01:00", .nap, childID: child),
       ]
     }
   }
 
   /// The night of the sleep day `day` November 2026, from 2 to 9, from `bedtime` on the evening before to 06:30.
   private func night(on day: Int, bedtime: String) -> Sleep {
-    sleep("2026-11-0\(day - 1)T\(bedtime):00+01:00", "2026-11-0\(day)T06:30:00+01:00", .night)
-  }
-
-  private func sleep(_ start: String, _ end: String, _ kind: SleepKind) -> Sleep {
-    Sleep(id: UUID(), childID: child, start: date(start), end: date(end), kind: kind)
+    ended("2026-11-0\(day - 1)T\(bedtime):00+01:00", "2026-11-0\(day)T06:30:00+01:00", .night, childID: child)
   }
 }
