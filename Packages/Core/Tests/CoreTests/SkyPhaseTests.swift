@@ -47,10 +47,6 @@ import Testing
     #expect(SkyPhase(at: date("2026-10-25T17:24:00+01:00"), in: amsterdam) == .sunset)
   }
 
-  private func night(from start: String) -> Sleep {
-    Sleep(id: UUID(), childID: UUID(), start: date(start), end: nil, kind: .night)
-  }
-
   private func sky(_ sleeps: [Sleep], at instant: String) -> SkyPhase {
     ChildStatus(sleeps: sleeps, now: date(instant), in: amsterdam).sky
   }
@@ -63,12 +59,13 @@ import Testing
     ("2026-10-24T19:45:00+02:00", "2026-10-25T07:22:00+01:00"),
   ])
   func aRunningNightShowsSunriseAtSunrise(start: String, now: String) {
-    #expect(sky([night(from: start)], at: now) == .sunrise)
+    #expect(sky([runningSleep(start, .night, childID: child)], at: now) == .sunrise)
   }
 
   /// Criterion 2, review focus 2: after sunrise plus 30 minutes, a running night shows the day sky.
   @Test func aRunningNightShowsDayAfterSunrise() {
-    #expect(sky([night(from: "2026-11-14T19:48:00+01:00")], at: "2026-11-15T09:00:00+01:00") == .day)
+    let night = runningSleep("2026-11-14T19:48:00+01:00", .night, childID: child)
+    #expect(sky([night], at: "2026-11-15T09:00:00+01:00") == .day)
   }
 
   /// Criterion 3, review focus 3: in the evening and the night, a running night shows sunset, then night.
@@ -79,7 +76,7 @@ import Testing
     ("2026-12-21T19:30:00+01:00", "2026-12-21T21:00:00+01:00", .night),
   ])
   func aRunningNightInTheEveningAndTheNight(start: String, now: String, expected: SkyPhase) {
-    #expect(sky([night(from: start)], at: now) == expected)
+    #expect(sky([runningSleep(start, .night, childID: child)], at: now) == expected)
   }
 
   /// Criterion 4, review focus 5: a running night, a running nap, and no running sleep show the same sky,
@@ -100,20 +97,20 @@ import Testing
   }
 
   @Test func aRunningNapFollowsTheSun() {
-    let nap = Sleep(
-      id: UUID(), childID: UUID(), start: date("2026-12-21T16:00:00+01:00"), end: nil, kind: .nap)
+    let nap = runningSleep("2026-12-21T16:00:00+01:00", childID: child)
     #expect(sky([nap], at: "2026-12-21T16:30:00+01:00") == .sunset)
   }
 
   /// At 21:00 in December, a child with no sleep and a child with a running night both see night.
   @Test func nineInTheEveningInDecemberIsNight() {
     #expect(sky([], at: "2026-12-21T21:00:00+01:00") == .night)
-    #expect(sky([night(from: "2026-12-21T19:30:00+01:00")], at: "2026-12-21T21:00:00+01:00") == .night)
+    let night = runningSleep("2026-12-21T19:30:00+01:00", .night, childID: child)
+    #expect(sky([night], at: "2026-12-21T21:00:00+01:00") == .night)
   }
 
   /// A night that runs after sunrise shows the day sky, and "Wake up" does not change the sky.
   @Test func theSkyAfterANightThatRanPastSunrise() {
-    let running = night(from: "2026-06-20T19:45:00+02:00")
+    let running = runningSleep("2026-06-20T19:45:00+02:00", .night, childID: child)
     let now = date("2026-06-21T06:55:00+02:00")
     #expect(ChildStatus(sleeps: [running], now: now, in: amsterdam).sky == .day)
     var ended = running
