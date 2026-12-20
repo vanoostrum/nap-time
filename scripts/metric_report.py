@@ -263,7 +263,10 @@ def measure_crap(root, found, tree):
 def package_coverage(root, package, env):
     """Return {file: {line: covered}} for the executable lines of a package, or None when its tests fail."""
     base = ["swift", "test", "--package-path", str(package)]
-    test = subprocess.run([*base, "--enable-code-coverage"], cwd=root, env=env, capture_output=True, text=True)
+    # Parallel tests race on the coverage counters, which are not atomic, and can lose a count.
+    test = subprocess.run(
+        [*base, "--enable-code-coverage", "--no-parallel"], cwd=root, env=env, capture_output=True, text=True
+    )
     if test.returncode != 0:
         return None
     path = subprocess.run([*base, "--show-codecov-path"], cwd=root, env=env, capture_output=True, text=True)
