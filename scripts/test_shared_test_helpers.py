@@ -9,13 +9,16 @@ import swift_names
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CORE_TESTS = ROOT / "Packages" / "Core" / "Tests" / "CoreTests"
 CLOSING = {"(": ")", "[": "]", "{": "}"}
+POSTFIX = {"!", "?"}
+# The characters of an operator token that closes a generic type, such as `>` or `>?`, or that is a postfix `!` or `?`.
+ENDS_A_TYPE = {">", "!", "?"}
 
 
 def declaration_end(toks, k):
     """The index of the last token of the declaration whose `private` is toks[k].
 
-    A function runs until its body closes. Any other declaration runs until a line break outside brackets,
-    or until its body or closure closes.
+    A function runs until its body closes. Any other declaration runs until a line break outside brackets
+    where it does not go on, as `goes_on` says, or until its body or closure closes.
     """
     is_function = any(tok.text == "func" for tok in toks[k + 1 : k + 3])
     j = k + 1
@@ -28,10 +31,31 @@ def declaration_end(toks, k):
             j = close
         is_last = j + 1 == len(toks)
         line_ends = is_last or toks[j + 1].line > toks[j].line
-        if not is_function and line_ends and (is_last or toks[j + 1].text != "{"):
+        if not is_function and line_ends and (is_last or not goes_on(toks[j], toks[j + 1])):
             return j
         j += 1
     return len(toks) - 1
+
+
+def goes_on(last, next_):
+    """Whether the declaration goes on past the line that ends with `last`, onto the line of `next_`.
+
+    It goes on into a body or closure, after a binary operator such as `=` at the end of the line, and into a
+    line that starts with an operator such as `.`. A line that ends a type or a value goes on into nothing:
+    the `>` of a generic type, alone or with a postfix `!` or `?`, and a postfix `...`.
+    """
+    ends_a_value = set(last.text) <= ENDS_A_TYPE or last.text == "..."
+    return (
+        next_.text == "{"
+        or (is_operator(last) and not ends_a_value)
+        or (is_operator(next_) and next_.text not in POSTFIX)
+    )
+
+
+def is_operator(tok):
+    """Whether a token of `swift_names` is an operator or an arrow, as its token pattern reads it."""
+    match = swift_names.TOKEN.fullmatch(tok.text)
+    return match is not None and match.lastgroup in ("op", "arrow")
 
 
 def private_declarations(text):
@@ -103,6 +127,57 @@ class SharedTestHelperTests(unittest.TestCase):
         self.assertEqual(
             copies_of({"A.swift": helper + "  let a = 1\n", "B.swift": helper + "  let b = 2\n"}),
             {'func open() -> String { "(" }': ["A.swift", "B.swift"]},
+        )
+
+    def test_a_value_that_wraps_onto_the_next_line_is_read_whole(self):
+        helper = "  private let mila =\n    Child(name: \"Mila\")\n  private let next = 1\n"
+        self.assertEqual(private_declarations(helper), ['let mila = Child(name: "Mila")', "let next = 1"])
+
+    def test_wrapped_declarations_with_one_first_line_and_different_values_are_not_copies(self):
+        self.assertEqual(
+            copies_of({
+                "A.swift": "  private let mila =\n    Child(name: \"Mila\")\n",
+                "B.swift": "  private let mila =\n    Child(name: \"Noah\")\n",
+            }),
+            {},
+        )
+
+    def test_a_copied_wrapped_declaration_is_found_once_with_its_value(self):
+        helper = "  private let mila =\n    Child(name: \"Mila\")\n"
+        self.assertEqual(
+            copies_of({"A.swift": helper, "B.swift": helper}),
+            {'let mila = Child(name: "Mila")': ["A.swift", "B.swift"]},
+        )
+
+    def test_a_value_that_goes_on_with_an_operator_on_the_next_line_is_read_whole(self):
+        helper = "  private let start = today\n    .addingTimeInterval(60)\n  private let next = 1\n"
+        self.assertEqual(private_declarations(helper), ["let start = today .addingTimeInterval(60)", "let next = 1"])
+
+    def test_a_one_line_declaration_ends_at_its_own_line(self):
+        helper = '  private let utc = TimeZone(identifier: "UTC")!\n  private let next = 1\n'
+        self.assertEqual(private_declarations(helper), ['let utc = TimeZone(identifier: "UTC")!', "let next = 1"])
+
+    def test_a_line_that_ends_a_type_or_a_value_ends_its_declaration(self):
+        for line in [
+            "private var ids: Set<String>",
+            "private var ids: Set<String>?",
+            "private var ids: Set<String>!",
+            "private typealias Pair = Dictionary<String, Int>",
+            "private let range = 0...",
+        ]:
+            with self.subTest(line=line):
+                self.assertEqual(
+                    private_declarations(f"  {line}\n  private let next = 1\n"),
+                    [line.removeprefix("private "), "let next = 1"],
+                )
+
+    def test_a_copy_that_ends_with_a_generic_type_is_found(self):
+        self.assertEqual(
+            copies_of({
+                "A.swift": "  private var ids: Set<String>\n  private let a = 1\n",
+                "B.swift": "  private var ids: Set<String>\n  private let b = 2\n",
+            }),
+            {"var ids: Set<String>": ["A.swift", "B.swift"]},
         )
 
 

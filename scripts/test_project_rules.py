@@ -28,6 +28,7 @@ RULE_SECTIONS = {
         "Python scripts use the standard library.",
         "One git helper for scripts.",
         "One home for shared test helpers.",
+        "Scan Swift through swift_names.",
     ],
 }
 # Each `## In CLAUDE.md` bullet, with a phrase that its CLAUDE.md line holds.
@@ -50,7 +51,12 @@ CRAFT_ONLY_LINE = (
 )
 # A rule from an approved lesson, as craft:merge writes it.
 LESSON_RULE = "- **Name the clock.** A rule about time takes the time. Source: lesson, https://github.com/vanoostrum/nap-time/pull/99"
-LESSON_SOURCE = re.compile(r"Source: lesson, https://github\.com/[\w.-]+/[\w.-]+/pull/\d+$")
+# A rule from a rule candidate of the Findings log, as craft:rules writes it, with a codebase review as its source.
+FINDING_RULE = "- **Name the store.** A store has one name. Source: Findings log #7, Codebase review: 2026-12-08"
+# The source of a lesson, or of a rule candidate from the Findings log: a PR URL or a codebase review.
+LESSON_SOURCE = re.compile(
+    r"Source: (lesson|Findings log #\d+), (https://github\.com/[\w.-]+/[\w.-]+/pull/\d+|Codebase review: \d{4}-\d{2}-\d{2})$"
+)
 BULLET_NAME = re.compile(r"^- \*\*(?P<name>.+?)\*\*")
 LINK = re.compile(r"\(\.\./CLAUDE\.md\?plain=1#L(?P<line>\d+)\)")
 CODE_PATH = re.compile(r"`([^`]+)`")
@@ -65,10 +71,9 @@ def project_rules():
 
 
 def with_lessons():
-    """The rules after craft:merge wrote two approved lessons: one in a topic section, one in `## Lessons`."""
+    """The rules after craft wrote an approved lesson in a topic section, and a rule candidate in `## Lessons`."""
     text = project_rules().replace("\n\n## Store and CloudKit\n", f"\n{LESSON_RULE}\n\n## Store and CloudKit\n", 1)
-    lesson = LESSON_RULE.replace("Name the clock", "Name the store")
-    return text.replace("\n## In CLAUDE.md\n", f"\n## Lessons\n\n{lesson}\n\n## In CLAUDE.md\n", 1)
+    return text.replace("\n## In CLAUDE.md\n", f"\n## Lessons\n\n{FINDING_RULE}\n\n## In CLAUDE.md\n", 1)
 
 
 def with_metrics():
