@@ -193,8 +193,10 @@ class FormTests(ReportCase):
         self.repo.write("App/A.swift", "let a = 1\nlet b = 2\n")
         self.repo.commit()
         _, lines = self.repo.report()
-        self.assertNotIn("Threshold", "\n".join(lines))
-        self.assertNotIn("800", "\n".join(lines))
+        # The Head: line holds a random commit hash, which can contain 800.
+        text = "\n".join(line for line in lines if not line.startswith("Head: "))
+        self.assertNotIn("Threshold", text)
+        self.assertNotIn("800", text)
 
     def test_a_dirty_tree_is_measured_and_marked(self):
         self.repo.write("App/A.swift", "let a = 1\n")
