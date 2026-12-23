@@ -99,17 +99,19 @@ import Testing
 
   /// Criterion 6, second check: the window rule.
   @Test func aNapInTheSilenceWindowBefore1800SilencesTheEvening() {
-    let sleeps = nightsBefore1800 + [nap("2026-11-08T17:55:00+01:00", end: "2026-11-08T17:58:00+01:00")]
-    let ids = bedtimeIDs(sleeps, now: date("2026-11-08T18:00:00+01:00"))
+    let nap = ended("2026-11-08T17:55:00+01:00", "2026-11-08T17:58:00+01:00", childID: milaChild.id)
+    let ids = bedtimeIDs(nightsBefore1800 + [nap], now: date("2026-11-08T18:00:00+01:00"))
     #expect(!ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-08"))
   }
 
   /// Criterion 8.
   @Test(arguments: [true, false])
   func aSleepFrom1810SilencesThatEveningOnly(running: Bool) {
-    let sleep = Sleep(
-      id: UUID(), childID: milaChild.id, start: date("2026-11-08T18:10:00+01:00"),
-      end: running ? nil : date("2026-11-08T18:20:00+01:00"), kind: .night)
+    let start = "2026-11-08T18:10:00+01:00"
+    let sleep =
+      running
+      ? runningSleep(start, .night, childID: milaChild.id)
+      : ended(start, "2026-11-08T18:20:00+01:00", .night, childID: milaChild.id)
     let ids = bedtimeIDs(nightsAt1945 + [sleep], now: date("2026-11-08T18:30:00+01:00"))
     #expect(!ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-08"))
     #expect(ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-09"))
@@ -137,10 +139,10 @@ import Testing
   @Test func deletingOrMovingTheEveningsSleepBringsTheNudgeBack() {
     let now = date("2026-11-08T20:00:00+01:00")
     let tonight = "bedtime-\(milaChild.id.uuidString)-2026-11-08"
-    let ended = night("2026-11-08T19:50:00+01:00", end: "2026-11-08T19:58:00+01:00")
-    #expect(!bedtimeIDs(nightsAt1945 + [ended], now: now).contains(tonight))
+    let logged = ended("2026-11-08T19:50:00+01:00", "2026-11-08T19:58:00+01:00", .night, childID: milaChild.id)
+    #expect(!bedtimeIDs(nightsAt1945 + [logged], now: now).contains(tonight))
     #expect(bedtimeIDs(nightsAt1945, now: now).contains(tonight))
-    let moved = nap("2026-11-08T17:50:00+01:00", end: "2026-11-08T19:58:00+01:00")
+    let moved = ended("2026-11-08T17:50:00+01:00", "2026-11-08T19:58:00+01:00", childID: milaChild.id)
     #expect(bedtimeIDs(nightsAt1945 + [moved], now: now).contains(tonight))
     let movedRunning = runningSleep("2026-11-08T17:50:00+01:00", childID: milaChild.id)
     #expect(!bedtimeIDs(nightsAt1945 + [movedRunning], now: now).contains(tonight))
@@ -154,8 +156,8 @@ import Testing
 
   /// Review focus 3, second half.
   @Test func aNapFrom1800StillSilencesTheEvening() {
-    let sleeps = nightsAt1945 + [nap("2026-11-08T18:30:00+01:00", end: "2026-11-08T18:40:00+01:00")]
-    let ids = bedtimeIDs(sleeps, now: date("2026-11-08T18:45:00+01:00"))
+    let nap = ended("2026-11-08T18:30:00+01:00", "2026-11-08T18:40:00+01:00", childID: milaChild.id)
+    let ids = bedtimeIDs(nightsAt1945 + [nap], now: date("2026-11-08T18:45:00+01:00"))
     #expect(!ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-08"))
     #expect(ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-09"))
   }
@@ -219,8 +221,7 @@ import Testing
     let noahsSleeps = [
       sleep(noahChild, "2026-11-05T20:30:00+01:00", .night), sleep(noahChild, "2026-11-06T20:30:00+01:00", .night),
       sleep(noahChild, "2026-11-07T20:30:00+01:00", .night),
-      Sleep(
-        id: UUID(), childID: noahChild.id, start: date("2026-11-08T11:00:00+01:00"), end: nil, kind: .nap),
+      runningSleep("2026-11-08T11:00:00+01:00", childID: noahChild.id),
     ]
     let sleeps = nightsAt1945 + noahsSleeps
     let both = NudgeSchedule.nudges(children: [milaChild, noahChild], sleeps: sleeps, now: now, in: amsterdam)
@@ -326,19 +327,17 @@ import Testing
     nudges(sleeps, now: now).filter { $0.kind == .bedtime }.map(\.id)
   }
 
-  /// An ended night of Mila of 10 hours, or one that ends at `end`.
-  private func night(_ start: String, end: String? = nil) -> Sleep {
+  /// An ended night of Mila of 10 hours.
+  private func night(_ start: String) -> Sleep {
     let begin = date(start)
     return Sleep(
-      id: UUID(), childID: milaChild.id, start: begin, end: end.map(date) ?? begin.addingTimeInterval(10 * 3600),
-      kind: .night)
+      id: UUID(), childID: milaChild.id, start: begin, end: begin.addingTimeInterval(10 * 3600), kind: .night)
   }
 
-  /// A nap of Mila of 1 hour, or one that ends at `end`.
-  private func nap(_ start: String, end: String? = nil) -> Sleep {
+  /// A nap of Mila of 1 hour.
+  private func nap(_ start: String) -> Sleep {
     let begin = date(start)
-    return Sleep(
-      id: UUID(), childID: milaChild.id, start: begin, end: end.map(date) ?? begin.addingTimeInterval(3600), kind: .nap)
+    return Sleep(id: UUID(), childID: milaChild.id, start: begin, end: begin.addingTimeInterval(3600), kind: .nap)
   }
 
   private func sleep(_ child: Child, _ start: String, _ kind: SleepKind) -> Sleep {

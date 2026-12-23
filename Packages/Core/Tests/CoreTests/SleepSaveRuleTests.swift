@@ -54,7 +54,7 @@ import Testing
   }
 
   @Test func anOverlapWithARunningSleepCountsItUntilNow() {
-    let running = Sleep(id: UUID(), childID: mila, start: date("2026-06-21T09:30:00+02:00"), end: nil, kind: .nap)
+    let running = runningSleep("2026-06-21T09:30:00+02:00", childID: mila)
     #expect(
       problem(ended("2026-06-21T09:00:00+02:00", "2026-06-21T09:31:00+02:00", childID: mila), others: [running])
         == .overlaps(running))
@@ -71,9 +71,7 @@ import Testing
   }
 
   @Test func aSleepOfAnotherChildNeverOverlaps() {
-    let noahsNap = Sleep(
-      id: UUID(), childID: noah, start: date("2026-06-21T08:00:00+02:00"), end: date("2026-06-21T09:30:00+02:00"),
-      kind: .nap)
+    let noahsNap = ended("2026-06-21T08:00:00+02:00", "2026-06-21T09:30:00+02:00", childID: noah)
     #expect(
       problem(ended("2026-06-21T09:00:00+02:00", "2026-06-21T10:00:00+02:00", childID: mila), others: [noahsNap]) == nil
     )
@@ -114,7 +112,7 @@ import Testing
   /// Review focus 3.
   @Test func aRunningStartMovedBackOverThePreviousSleepOverlapsIt() {
     let lastNight = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: mila)
-    let running = Sleep(id: UUID(), childID: mila, start: date("2026-06-21T19:42:00+02:00"), end: nil, kind: .night)
+    let running = runningSleep("2026-06-21T19:42:00+02:00", .night, childID: mila)
     let atNight = date("2026-06-21T21:56:00+02:00")
     var moved = running
     moved.start = date("2026-06-21T06:00:00+02:00")
@@ -125,7 +123,7 @@ import Testing
 
   /// Review focus 2: "Woke earlier?" with a wake-up before the start, or within 1 minute of it.
   @Test func wokeEarlierBeforeOrJustAfterTheStartIsTooShort() {
-    let running = Sleep(id: UUID(), childID: mila, start: date("2026-06-21T09:00:00+02:00"), end: nil, kind: .nap)
+    let running = runningSleep("2026-06-21T09:00:00+02:00", childID: mila)
     var woke = running
     woke.end = date("2026-06-21T08:59:00+02:00")
     #expect(problem(woke, others: [running]) == .tooShort)

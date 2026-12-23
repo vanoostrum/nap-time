@@ -13,15 +13,11 @@ import Testing
   }
 
   @Test func aSleepDeleteTextNamesTheSleepItsTimesAndWhereItGoes() {
-    let night = Sleep(
-      id: UUID(), childID: UUID(), start: date("2026-06-20T19:45:00+02:00"), end: date("2026-06-21T06:55:00+02:00"),
-      kind: .night)
+    let night = ended("2026-06-20T19:45:00+02:00", "2026-06-21T06:55:00+02:00", .night, childID: child)
     #expect(
       DeleteText.sleep(night, name: "Mila", onlyOnThisPhone: false, now: night.end!, in: amsterdam)
         == "This deletes Mila's night from 19:45 to 06:55, on both phones. You cannot undo this.")
-    let nap = Sleep(
-      id: UUID(), childID: UUID(), start: date("2026-06-21T13:00:00+02:00"), end: date("2026-06-21T14:00:00+02:00"),
-      kind: .nap)
+    let nap = ended("2026-06-21T13:00:00+02:00", "2026-06-21T14:00:00+02:00", childID: child)
     #expect(
       DeleteText.sleep(nap, name: "Lou", onlyOnThisPhone: true, now: nap.end!, in: amsterdam)
         == "This deletes Lou's nap from 13:00 to 14:00, on this phone. You cannot undo this.")

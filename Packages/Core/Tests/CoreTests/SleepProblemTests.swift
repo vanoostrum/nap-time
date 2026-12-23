@@ -13,7 +13,7 @@ import Testing
     #expect(
       SleepProblem.overlaps(night).text(childName: "Mila", in: amsterdam)
         == "This overlaps Mila's night from 19:45 to 06:55.")
-    let nap = Sleep(id: UUID(), childID: mila, start: date("2026-06-21T13:05:00+02:00"), end: nil, kind: .nap)
+    let nap = runningSleep("2026-06-21T13:05:00+02:00", childID: mila)
     #expect(
       SleepProblem.overlaps(nap).text(childName: "Mila", in: amsterdam)
         == "This overlaps Mila's nap from 13:05, still asleep.")
