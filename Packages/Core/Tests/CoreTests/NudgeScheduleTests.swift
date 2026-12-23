@@ -99,11 +99,8 @@ import Testing
 
   /// Criterion 6, second check: the window rule.
   @Test func aNapInTheSilenceWindowBefore1800SilencesTheEvening() {
-    let sleeps =
-      nightsBefore1800 + [
-        ended("2026-11-08T17:55:00+01:00", "2026-11-08T17:58:00+01:00", childID: milaChild.id)
-      ]
-    let ids = bedtimeIDs(sleeps, now: date("2026-11-08T18:00:00+01:00"))
+    let nap = ended("2026-11-08T17:55:00+01:00", "2026-11-08T17:58:00+01:00", childID: milaChild.id)
+    let ids = bedtimeIDs(nightsBefore1800 + [nap], now: date("2026-11-08T18:00:00+01:00"))
     #expect(!ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-08"))
   }
 
@@ -159,11 +156,8 @@ import Testing
 
   /// Review focus 3, second half.
   @Test func aNapFrom1800StillSilencesTheEvening() {
-    let sleeps =
-      nightsAt1945 + [
-        ended("2026-11-08T18:30:00+01:00", "2026-11-08T18:40:00+01:00", childID: milaChild.id)
-      ]
-    let ids = bedtimeIDs(sleeps, now: date("2026-11-08T18:45:00+01:00"))
+    let nap = ended("2026-11-08T18:30:00+01:00", "2026-11-08T18:40:00+01:00", childID: milaChild.id)
+    let ids = bedtimeIDs(nightsAt1945 + [nap], now: date("2026-11-08T18:45:00+01:00"))
     #expect(!ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-08"))
     #expect(ids.contains("bedtime-\(milaChild.id.uuidString)-2026-11-09"))
   }
