@@ -29,6 +29,7 @@ RULE_SECTIONS = {
         "One git helper for scripts.",
         "One home for shared test helpers.",
         "Scan Swift through swift_names.",
+        "Build test sleeps with the shared fixtures.",
     ],
 }
 # Each `## In CLAUDE.md` bullet, with a phrase that its CLAUDE.md line holds.

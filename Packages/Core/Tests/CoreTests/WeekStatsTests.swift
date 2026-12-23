@@ -41,7 +41,7 @@ import Testing
   }
 
   @Test func aRunningSleepCountsUntilNow() {
-    let running = Sleep(id: UUID(), childID: child, start: date("2026-11-10T19:50:00+01:00"), end: nil, kind: .night)
+    let running = runningSleep("2026-11-10T19:50:00+01:00", .night, childID: child)
     let stats = stats(of: [running], week: (2026, 11, 9), now: "2026-11-11T01:50:00+01:00")
     #expect(stats.days[2].total == 6 * 3600)
     #expect(stats.days[2].state == .soFar)
@@ -52,7 +52,7 @@ import Testing
     let now = "2026-11-08T19:00:00+01:00"
     let sleeps = [
       ended("2026-11-07T19:45:00+01:00", "2026-11-08T07:15:00+01:00", .night, childID: child),
-      Sleep(id: UUID(), childID: child, start: date("2026-11-08T18:45:00+01:00"), end: nil, kind: .night),
+      runningSleep("2026-11-08T18:45:00+01:00", .night, childID: child),
     ]
     let opening = Week.opening(now: date(now), in: amsterdam)
     let ended = stats(of: sleeps, week: (2026, 11, 2), now: now)

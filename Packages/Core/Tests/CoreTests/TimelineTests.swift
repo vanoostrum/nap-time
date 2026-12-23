@@ -33,8 +33,7 @@ import Testing
   }
 
   @Test func aRunningSleepRunsUntilNow() {
-    let running = Sleep(
-      id: UUID(), childID: child, start: date("2026-06-21T19:42:00+02:00"), end: nil, kind: .night)
+    let running = runningSleep("2026-06-21T19:42:00+02:00", .night, childID: child)
     let segments = Timeline.segments(
       on: SleepDay(named: day(2026, 6, 22)), sleeps: [running], now: date("2026-06-21T21:56:00+02:00"), in: amsterdam)
     #expect(segments.count == 1)

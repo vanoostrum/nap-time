@@ -128,6 +128,4 @@ import Testing
       start: tonight.start, end: nil, now: date("2026-06-21T21:56:00+02:00"), name: "Mila")
     #expect(hint == "2 h 36 m so far")
   }
-
-  // MARK: Helpers
 }

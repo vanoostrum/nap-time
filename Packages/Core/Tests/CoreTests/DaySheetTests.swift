@@ -122,8 +122,7 @@ import Testing
 
   /// Review focus 4.
   @Test func aRunningSleepReadsArrowNowWithItsDurationSoFar() {
-    let running = Sleep(
-      id: UUID(), childID: child, start: date("2026-06-21T19:42:00+02:00"), end: nil, kind: .night)
+    let running = runningSleep("2026-06-21T19:42:00+02:00", .night, childID: child)
     let sheet = DaySheet(
       sleepDay: SleepDay(named: day(2026, 6, 22)), sleeps: [running], birthDate: milasBirthDate,
       now: date("2026-06-21T21:56:00+02:00"), in: amsterdam)
@@ -138,7 +137,7 @@ import Testing
   /// Review focus 2, criterion 5: a nap from 17:30 that still runs at 18:20.
   @Test func aRunningSleepFromBefore1800KeepsItsDaySoFarAfter1800AndLeavesTheNewDayEmpty() {
     let night = ended("2026-11-10T19:50:00+01:00", "2026-11-11T06:40:00+01:00", .night, childID: child)
-    let running = Sleep(id: UUID(), childID: child, start: date("2026-11-11T17:30:00+01:00"), end: nil, kind: .nap)
+    let running = runningSleep("2026-11-11T17:30:00+01:00", childID: child)
     let now = date("2026-11-11T18:20:00+01:00")
     let wednesday11 = SleepDay(named: day(2026, 11, 11))
     #expect(wednesday11.hasEnded(now: now, in: amsterdam))

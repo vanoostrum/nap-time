@@ -21,6 +21,7 @@ Nap Time's project rules. The project rules win over the `swift-ios` profile and
 - **One git helper for scripts.** A script in `scripts/` runs git and turns paths repo-relative through the helpers in `scripts/git_files.py`, and does not define its own `git()` or path helper. A test helper that only adds the test identity to `git_files.git` meets this rule. One exception runs git directly: `test_release_workflow.py`, whose test sets `user.useConfigOnly` on purpose to show that the release step must set its own identity. Source: lesson, https://github.com/vanoostrum/nap-time/pull/35
 - **One home for shared test helpers.** A helper that two Core test files need lives in `Packages/Core/Tests/CoreTests/Sleep+Fixtures.swift`, not as a private copy in each file. Source: lesson, https://github.com/vanoostrum/nap-time/pull/40
 - **Scan Swift through swift_names.** A script or script test in `scripts/` that reads Swift source scans it with `scripts/swift_names.py`, and does not count brackets or match declarations with its own regex. Source: Findings log #3, https://github.com/vanoostrum/nap-time/pull/50
+- **Build test sleeps with the shared fixtures.** A Core test that builds a sleep from an ISO 8601 string uses `ended` or `runningSleep` from `Packages/Core/Tests/CoreTests/Sleep+Fixtures.swift`, not an inline `Sleep(...)` or a private builder. A sleep that is built from a `Date` value or with a fixed id is not covered. Source: Findings log #8, https://github.com/vanoostrum/nap-time/pull/53
 
 ## In CLAUDE.md
 
